@@ -235,6 +235,17 @@ std::vector<ElemDef> buildCatalog()
 	add(B("EnemyAllyIcon2", "Enemy bench icon 2", g, Kind::Sprite).frame("{E2}_rp.png").pivot(1, 0).flip().z(200).duelOnly()
 			.duel(P(A::TopRight, -70, -92)));
 
+	// Sprites whose image can be replaced (SpriteSkins). Only elements the game creates once and
+	// never re-skins: avatars, skill / bench icons and gear slots change at runtime, so they are left out.
+	static const char *const kSkinnable[] = {
+		"StatusBar", "HpBar", "HpMark", "ExpBar", "AttackButton", "Item1", "Item2", "Item3", "Item4",
+		"Minimap", "KillIcon", "DeadIcon", "EnemyStatusBar", "EnemyHpBar", "EnemyHpMark", "EnemyExpBar"
+	};
+	for (ElemDef &d : v)
+		for (const char *id : kSkinnable)
+			if (d.id == id)
+				d.skinnable = true;
+
 	return v;
 }
 

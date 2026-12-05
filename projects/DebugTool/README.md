@@ -57,3 +57,22 @@ The defaults are the values that used to be hard coded. "Reset to default" also 
 
 Elements that live in the UI batch (status bar backgrounds, joystick, attack / skill / item buttons) are ordered against each
 other only; as a group they sit at z 0, below the rest. The panel says so for those elements.
+
+## Sprite images (replace per game mode)
+
+Select a sprite and use **Replace image...** in the side panel (under the position boxes) to show your own image
+(png / jpg / bmp / gif) instead of the game's atlas frame; **Use game image** goes back. The setting belongs to the
+game mode the editor is showing (Layout menu: Normal / Duels): replacing a sprite in Duels never changes it in the
+normal modes, and the other way round. A green dot in the element list marks a replaced sprite in the current mode.
+
+Ctrl+S writes the choice into the `HUDSKINS:BEGIN` ... `HUDSKINS:END` block of `HudLayer.cpp`: a generated function
+`skinImage()` with one `case` per replaced sprite (Normal and Duel separately), and nothing else is added to the
+`HudLayer` class. An image picked from outside the game's `Resources` folder is copied to `Resources/HudSkins/` on
+save (an image already inside `Resources` is used where it is). Without a replacement the game keeps its own image.
+
+The replaced image is shown at its own size (position and scale of the element apply as before). A sprite in the UI
+batch (status bar, attack / item buttons) is added to the layer instead when it has a replacement, because a batch
+only takes one texture. Only sprites the game creates once can be replaced: the status bar, HP / chakra rings, minimap
+frame, kill / death icons, attack and item buttons and the enemy status bar parts. Avatars, skill and bench icons and
+gear slots are swapped while playing, so they are not offered. Files: `SpriteSkins.*` (model and code generator, no
+Windows code).

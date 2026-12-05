@@ -95,6 +95,7 @@ struct ElemDef
 	bool inNormal = true; // exists in the normal game modes
 	bool inDuel = true;   // exists in the Duels / Arcade arena
 	bool canScale = true; // the game applies the scale value to this element
+	bool skinnable = false; // its image can be replaced per game mode (see SpriteSkins.h)
 
 	// Built-in defaults: identical to the layout that used to be hard coded in HudLayer.cpp.
 	std::array<std::optional<Place>, 2> defNormal; // [platform]

@@ -17,6 +17,8 @@ using std::min;
 #include <cmath>
 #include <cstdio>
 #include <cwchar>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -26,6 +28,7 @@ using std::min;
 #include "BarModes.h"
 #include "Editor.h"
 #include "HudModel.h"
+#include "SpriteSkins.h"
 
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "comdlg32.lib")
@@ -111,6 +114,8 @@ enum Button
 	BTN_REDO,
 	BTN_RESET,
 	BTN_FOLLOW,
+	BTN_SKIN_PICK,  // Sprite image: choose a replacement image
+	BTN_SKIN_RESET, // Sprite image: back to the game's own image
 	BTN_COUNT
 };
 
@@ -152,6 +157,15 @@ struct Editor
 	hud::BarModes bars;
 	std::string savedBars;
 	bool fileHasBars = false;
+
+	// Sprite image replacements per game mode (HUDSKINS block of HudLayer.cpp). skinSources holds the
+	// images picked in this session that are not in the Resources folder yet (relative path -> the file
+	// chosen); they are copied there on save.
+	hud::SpriteSkins skins;
+	std::string savedSkins;
+	bool fileHasSkins = false;
+	std::map<std::string, fs::path> skinSources;
+	std::map<std::string, std::unique_ptr<gp::Bitmap>> skinBmp;
 
 	// Bar preview values (editor only, never saved): percent of HP / CKR / enemy HP / enemy CKR,
 	// the max HP shown in the HP numbers and the whole chakra bars shown in Duels.
@@ -252,7 +266,7 @@ void setStatus(const std::wstring &s)
 
 void redraw() { InvalidateRect(g->hwnd, nullptr, FALSE); }
 
-bool isDirty() { return g->layout.generate("\n") != g->savedBlock || g->bars.generate("\n") != g->savedBars; }
+bool isDirty() { return g->layout.generate("\n") != g->savedBlock || g->bars.generate("\n") != g->savedBars || g->skins.generate("\n") != g->savedSkins; }
 
 // ---------------------------------------------------------------------------------------
 // Preview content: frames, fonts
@@ -332,6 +346,45 @@ gp::Bitmap *fontPage(const hud::BmFont &font)
 	gp::Bitmap *raw = bmp.get();
 	g->fontBmp[key] = std::move(bmp);
 	return raw;
+}
+
+// The file of a replacement image: the one picked in this session, else the Resources folder.
+fs::path skinPath(const std::string &rel)
+{
+	const auto it = g->skinSources.find(rel);
+	if (it != g->skinSources.end())
+		return it->second;
+	return g->resDir / fs::path(rel);
+}
+
+// A replacement image as a bitmap of its own (a copy: the file is not kept open).
+gp::Bitmap *skinBitmap(const std::string &rel)
+{
+	const auto it = g->skinBmp.find(rel);
+	if (it != g->skinBmp.end())
+		return it->second.get();
+
+	std::unique_ptr<gp::Bitmap> out;
+	gp::Bitmap src(skinPath(rel).c_str());
+	if (src.GetLastStatus() == gp::Ok && src.GetWidth() > 0 && src.GetHeight() > 0)
+	{
+		const INT w = (INT)src.GetWidth(), h = (INT)src.GetHeight();
+		out.reset(new gp::Bitmap(w, h, PixelFormat32bppPARGB));
+		gp::Graphics cg(out.get());
+		cg.SetCompositingMode(gp::CompositingModeSourceCopy);
+		cg.DrawImage(&src, gp::Rect(0, 0, w, h), 0, 0, w, h, gp::UnitPixel);
+	}
+	gp::Bitmap *raw = out.get();
+	g->skinBmp[rel] = std::move(out);
+	return raw;
+}
+
+// The replacement image of an element in the current game mode, or null (also when its file is missing).
+gp::Bitmap *skinBitmapOf(int e)
+{
+	if (!g->skins.has(e, g->mode))
+		return nullptr;
+	return skinBitmap(g->skins.image(e, g->mode));
 }
 
 // ---------------------------------------------------------------------------------------
@@ -454,6 +507,13 @@ bool elementGeo(int e, hud::Platform p, hud::Mode m, Geo &out)
 	{
 	case hud::Kind::Sprite:
 	{
+		if (m == g->mode)
+			if (gp::Bitmap *sk = skinBitmapOf(e))
+			{
+				out.cw = (float)sk->GetWidth();
+				out.ch = (float)sk->GetHeight();
+				break;
+			}
 		const hud::Frame *f = g->atlases.findAny(expandFrame(d.frame));
 		out.cw = f ? f->srcW : 36.0f;
 		out.ch = f ? f->srcH : 36.0f;
@@ -532,6 +592,37 @@ void drawFrame(gp::Graphics &gr, const hud::Frame &f, float x0, float y0, float 
 		pts[2] = gp::PointF(dx + dw, dy + dh);
 	}
 
+	gp::ImageAttributes ia;
+	ia.SetWrapMode(gp::WrapModeTileFlipXY);
+	if (alpha < 0.999f)
+	{
+		gp::ColorMatrix cm = { 1, 0, 0, 0, 0,
+							   0, 1, 0, 0, 0,
+							   0, 0, 1, 0, 0,
+							   0, 0, 0, alpha, 0,
+							   0, 0, 0, 0, 1 };
+		ia.SetColorMatrix(&cm);
+	}
+	gr.DrawImage(bmp, pts, 3, 0, 0, (gp::REAL)bmp->GetWidth(), (gp::REAL)bmp->GetHeight(), gp::UnitPixel, &ia);
+}
+
+// Draws a replacement image whole: (x0, y0) is its top left corner in pixels, pxScale the size of one image pixel.
+void drawBitmap(gp::Graphics &gr, gp::Bitmap *bmp, float x0, float y0, float pxScale, bool flipX, float alpha)
+{
+	const float dw = (float)bmp->GetWidth() * pxScale, dh = (float)bmp->GetHeight() * pxScale;
+	gp::PointF pts[3];
+	if (!flipX)
+	{
+		pts[0] = gp::PointF(x0, y0);
+		pts[1] = gp::PointF(x0 + dw, y0);
+		pts[2] = gp::PointF(x0, y0 + dh);
+	}
+	else
+	{
+		pts[0] = gp::PointF(x0 + dw, y0);
+		pts[1] = gp::PointF(x0, y0);
+		pts[2] = gp::PointF(x0 + dw, y0 + dh);
+	}
 	gp::ImageAttributes ia;
 	ia.SetWrapMode(gp::WrapModeTileFlipXY);
 	if (alpha < 0.999f)
@@ -646,6 +737,15 @@ void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 	{
 	case hud::Kind::Sprite:
 	{
+		if (g->skins.has(e, g->mode))
+		{
+			// Replaced image: shown whole (the bar update preview applies to the game's own images only).
+			if (gp::Bitmap *sk = skinBitmapOf(e))
+				drawBitmap(gr, sk, box.X, box.Y, px, d.flipX, d.alpha);
+			else
+				drawMissing(gr, box, g->skins.image(e, g->mode));
+			break;
+		}
 		const hud::Frame *f = g->atlases.findAny(expandFrame(d.frame));
 		if (!f)
 		{
@@ -716,7 +816,7 @@ void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 // Layout of the window
 // ---------------------------------------------------------------------------------------
 
-constexpr float kPropsH = 300.0f;
+constexpr float kPropsH = 345.0f;
 
 gp::RectF panelRect() { return gp::RectF((float)g->cw - kPanelW, kTopBar, kPanelW, (float)g->ch - kTopBar - kStatusBar); }
 
@@ -754,6 +854,8 @@ gp::RectF buttonRect(int b)
 	case BTN_REDO: return gp::RectF(518, 7, 64, 32);
 	case BTN_RESET: return gp::RectF(p.X + 14, propsTop() + 184.0f, 140, 28);
 	case BTN_FOLLOW: return gp::RectF(p.X + 164, propsTop() + 184.0f, 144, 28);
+	case BTN_SKIN_PICK: return gp::RectF(p.X + 14, propsTop() + 306.0f, 140, 28);
+	case BTN_SKIN_RESET: return gp::RectF(p.X + 164, propsTop() + 306.0f, 144, 28);
 	}
 	return gp::RectF();
 }
@@ -1207,6 +1309,10 @@ bool loadLayout()
 	g->fileHasBlock = false;
 	g->bars = hud::BarModes();
 	g->fileHasBars = false;
+	g->skins = hud::SpriteSkins();
+	g->fileHasSkins = false;
+	g->skinSources.clear();
+	g->skinBmp.clear();
 
 	std::vector<std::string> warnings;
 	bool ok = false;
@@ -1220,6 +1326,8 @@ bool loadLayout()
 		g->fileHasBlock = g->layout.parse(text, warnings);
 		std::vector<std::string> barWarnings;
 		g->fileHasBars = g->bars.parse(text, barWarnings);
+		std::vector<std::string> skinWarnings;
+		g->fileHasSkins = g->skins.parse(text, skinWarnings);
 		if (!g->fileHasBlock)
 			setStatus(L"HudLayer.cpp has no HUDLAYOUT block yet: showing the defaults, saving will fail until it is added.");
 		else if (!warnings.empty())
@@ -1228,11 +1336,16 @@ bool loadLayout()
 			setStatus(L"Loaded the layout. HudLayer.cpp has no HUDBARS block: bar update modes can not be saved until it is added.");
 		else if (!barWarnings.empty())
 			setStatus(W(barWarnings.front()));
+		else if (!g->fileHasSkins)
+			setStatus(L"Loaded the layout. HudLayer.cpp has no HUDSKINS block: sprite images can not be replaced until it is added.");
+		else if (!skinWarnings.empty())
+			setStatus(W(skinWarnings.front()));
 		else
 			setStatus(L"Loaded " + g->hudCpp.filename().wstring());
 	}
 	g->savedBlock = g->layout.generate("\n");
 	g->savedBars = g->bars.generate("\n");
+	g->savedSkins = g->skins.generate("\n");
 	syncEdits();
 	return ok && g->fileHasBlock;
 }
@@ -1293,6 +1406,38 @@ bool saveLayout()
 		return false;
 	}
 
+	// The sprite images. A file without the HUDSKINS block can still be saved as long as nothing is
+	// replaced; otherwise stop before touching anything.
+	if (hud::SpriteSkins::hasBlock(text))
+		hud::SpriteSkins::replaceBlock(text, g->skins.generate(hud::Layout::detectEol(text)));
+	else if (!g->skins.isDefault())
+	{
+		MessageBoxW(g->hwnd,
+					L"HudLayer.cpp has no HUDSKINS:BEGIN / HUDSKINS:END block, so the replaced images can not be written.\n\n"
+					L"Nothing was written.",
+					L"DebugTool", MB_OK | MB_ICONERROR);
+		return false;
+	}
+
+	// Images picked from outside the Resources folder are copied in first, so the game never refers to a missing file.
+	{
+		std::error_code cec;
+		for (const std::string &rel : g->skins.usedImages())
+		{
+			const auto it = g->skinSources.find(rel);
+			if (it == g->skinSources.end())
+				continue;
+			const fs::path dest = g->resDir / fs::path(rel);
+			fs::create_directories(dest.parent_path(), cec);
+			fs::copy_file(it->second, dest, fs::copy_options::overwrite_existing, cec);
+			if (cec)
+			{
+				MessageBoxW(g->hwnd, (L"Cannot copy the image to " + dest.wstring() + L"\n\nNothing was written.").c_str(), L"DebugTool", MB_OK | MB_ICONERROR);
+				return false;
+			}
+		}
+	}
+
 	std::error_code ec;
 	fs::path bak = g->hudCpp;
 	bak += ".bak";
@@ -1316,6 +1461,11 @@ bool saveLayout()
 
 	g->savedBlock = g->layout.generate("\n");
 	g->savedBars = g->bars.generate("\n");
+	g->savedSkins = g->skins.generate("\n");
+	for (const std::string &rel : g->skins.usedImages())
+		g->skinSources.erase(rel); // copied: from now on read from Resources
+	g->skinBmp.clear();
+	g->fileHasSkins = hud::SpriteSkins::hasBlock(text);
 	g->fileHasBlock = true;
 	g->fileHasBars = hud::BarModes::hasBlock(text);
 	setStatus(L"Saved to " + g->hudCpp.filename().wstring() + L" (previous version: HudLayer.cpp.bak). Rebuild the game to see it.");
@@ -1579,6 +1729,11 @@ void drawPanel(gp::Graphics &gr)
 				gp::SolidBrush ob(C(255, 170, 60));
 				gr.FillEllipse(&ob, rr.GetRight() - 16.0f, rr.Y + 7.0f, 8.0f, 8.0f);
 			}
+			if (g->skins.has(rows[i].elem, g->mode))
+			{
+				gp::SolidBrush ib(C(90, 200, 130)); // green dot: replaced image
+				gr.FillEllipse(&ib, rr.GetRight() - 30.0f, rr.Y + 7.0f, 8.0f, 8.0f);
+			}
 		}
 	}
 	gr.ResetClip();
@@ -1635,6 +1790,27 @@ void drawPanel(gp::Graphics &gr)
 		drawText(gr, L"Duels follow the Normal layout (move it to override).", gp::RectF(p.X + 12, y + 36, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
 	if (!d.canScale)
 		drawText(gr, L"The game animates this element's scale, so scale is not used.", gp::RectF(p.X + 12, y + 54, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
+
+	// Sprite image (replaced per game mode)
+	if (d.kind == hud::Kind::Sprite)
+	{
+		const float iy = top + 278.0f;
+		gr.DrawLine(&sep, p.X + 8, iy - 4, p.GetRight() - 8, iy - 4);
+		if (d.skinnable)
+		{
+			const bool duel = g->mode == hud::Mode::Duel;
+			const bool has = g->skins.has(g->selected, g->mode);
+			const std::wstring head = std::wstring(duel ? L"Image in Duels: " : L"Image in Normal modes: ") +
+									  (has ? W(g->skins.image(g->selected, g->mode)) : L"game default");
+			drawText(gr, head, gp::RectF(p.X + 12, iy, p.Width - 24, 18), g->fontSmall.get(), has ? C(90, 200, 130) : C(150, 160, 180));
+			drawText(gr, duel ? L"Only Duels / Arcade use it; the normal modes keep theirs." : L"Only the normal modes use it; Duels keep theirs.",
+					 gp::RectF(p.X + 12, iy + 18, p.Width - 24, 18), g->fontTag.get(), C(130, 140, 160));
+			drawButton(gr, BTN_SKIN_PICK, L"Replace image...", true, false);
+			drawButton(gr, BTN_SKIN_RESET, L"Use game image", has, false);
+		}
+		else
+			drawText(gr, L"Image can not be replaced: the game swaps this sprite while playing.", gp::RectF(p.X + 12, iy, p.Width - 24, 32), g->fontTag.get(), C(130, 140, 160));
+	}
 }
 
 void drawPreviewStrip(gp::Graphics &gr)
@@ -1720,7 +1896,9 @@ int buttonAt(POINT p)
 {
 	for (int b = 0; b < BTN_COUNT; ++b)
 	{
-		if ((b == BTN_RESET || b == BTN_FOLLOW) && g->selected < 0)
+		if ((b == BTN_RESET || b == BTN_FOLLOW || b == BTN_SKIN_PICK || b == BTN_SKIN_RESET) && g->selected < 0)
+			continue;
+		if ((b == BTN_SKIN_PICK || b == BTN_SKIN_RESET) && !hud::Layout::catalog()[g->selected].skinnable)
 			continue;
 		if (inRect(buttonRect(b), p))
 			return b;
@@ -1943,6 +2121,116 @@ void showConfigMenu()
 // Mouse and keyboard
 // ---------------------------------------------------------------------------------------
 
+bool sameContent(const fs::path &a, const fs::path &b)
+{
+	std::error_code ec;
+	if (fs::file_size(a, ec) != fs::file_size(b, ec) || ec)
+		return false;
+	std::ifstream fa(a, std::ios::binary), fb(b, std::ios::binary);
+	if (!fa || !fb)
+		return false;
+	return std::equal(std::istreambuf_iterator<char>(fa), std::istreambuf_iterator<char>(), std::istreambuf_iterator<char>(fb));
+}
+
+// The path (relative to Resources) a picked image file is used under. A file inside the Resources
+// folder is used where it is; any other file is copied to Resources/HudSkins/ on save, under a safe,
+// unused name.
+bool skinRelPathFor(const fs::path &file, std::string &rel, bool &needsCopy)
+{
+	std::error_code ec;
+	const fs::path abs = fs::weakly_canonical(file, ec);
+	const fs::path res = fs::weakly_canonical(g->resDir, ec);
+	if (!abs.empty() && !res.empty())
+	{
+		const fs::path r = abs.lexically_relative(res);
+		const std::string rs = r.generic_string();
+		if (!r.empty() && rs.rfind("..", 0) != 0 && hud::SpriteSkins::validRelPath(rs))
+		{
+			rel = rs;
+			needsCopy = false;
+			return true;
+		}
+	}
+
+	const std::string name = hud::SpriteSkins::sanitizeFileName(file.filename().string());
+	const fs::path stem = fs::path(name).stem(), ext = fs::path(name).extension();
+	for (int n = 1; n < 1000; ++n)
+	{
+		const std::string cand = "HudSkins/" + stem.string() + (n == 1 ? std::string() : "_" + std::to_string(n)) + ext.string();
+		const auto pend = g->skinSources.find(cand);
+		if (pend != g->skinSources.end())
+		{
+			if (sameContent(pend->second, file))
+			{
+				rel = cand;
+				needsCopy = true;
+				return true;
+			}
+			continue; // another picked file already uses this name
+		}
+		const fs::path dest = g->resDir / fs::path(cand);
+		if (fs::exists(dest, ec) && !sameContent(dest, file))
+			continue; // a different file of that name is already in Resources
+		rel = cand;
+		needsCopy = !fs::exists(dest, ec);
+		return true;
+	}
+	return false;
+}
+
+void pickSkinImage()
+{
+	if (g->selected < 0 || !hud::Layout::catalog()[g->selected].skinnable)
+		return;
+	if (g->resDir.empty())
+	{
+		MessageBoxW(g->hwnd, L"The game's Resources folder is not known yet. Use Layout menu > Open HudLayer.cpp first.", L"DebugTool", MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+
+	wchar_t buf[MAX_PATH * 2] = L"";
+	const std::wstring startDir = g->resDir.wstring();
+	OPENFILENAMEW ofn = {};
+	ofn.lStructSize = sizeof(ofn);
+	ofn.hwndOwner = g->hwnd;
+	ofn.lpstrFilter = L"Images\0*.png;*.jpg;*.jpeg;*.bmp;*.gif\0All files\0*.*\0\0";
+	ofn.lpstrFile = buf;
+	ofn.nMaxFile = MAX_PATH * 2;
+	ofn.lpstrInitialDir = startDir.c_str();
+	ofn.lpstrTitle = L"Select the replacement image";
+	ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+	if (!GetOpenFileNameW(&ofn))
+		return;
+
+	const fs::path file = buf;
+	{
+		gp::Bitmap probe(file.c_str());
+		if (probe.GetLastStatus() != gp::Ok || probe.GetWidth() == 0 || probe.GetHeight() == 0)
+		{
+			MessageBoxW(g->hwnd, L"That file is not an image the game can use.", L"DebugTool", MB_OK | MB_ICONERROR);
+			return;
+		}
+	}
+
+	std::string rel;
+	bool needsCopy = false;
+	if (!skinRelPathFor(file, rel, needsCopy))
+	{
+		MessageBoxW(g->hwnd, L"Could not find a free file name for that image in Resources/HudSkins.", L"DebugTool", MB_OK | MB_ICONERROR);
+		return;
+	}
+	if (needsCopy)
+		g->skinSources[rel] = file;
+	g->skinBmp.erase(rel);
+	if (!g->skins.set(g->selected, g->mode, rel))
+	{
+		MessageBoxW(g->hwnd, L"This sprite has no image in the current game mode.", L"DebugTool", MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+	setStatus(L"Image set for " + std::wstring(g->mode == hud::Mode::Duel ? L"Duels" : L"the normal modes") + L": " + W(rel) +
+			  L". Ctrl+S writes it into HudLayer.cpp" + (needsCopy ? L" and copies the file into Resources." : L"."));
+}
+
 void onButton(int b)
 {
 	switch (b)
@@ -1966,6 +2254,14 @@ void onButton(int b)
 			pushUndo();
 			g->layout.clearOverride(g->selected, g->platform);
 			syncEdits();
+		}
+		break;
+	case BTN_SKIN_PICK: pickSkinImage(); break;
+	case BTN_SKIN_RESET:
+		if (g->selected >= 0 && g->skins.has(g->selected, g->mode))
+		{
+			g->skins.clear(g->selected, g->mode);
+			setStatus(L"Back to the game's own image. Ctrl+S writes it into HudLayer.cpp.");
 		}
 		break;
 	}
