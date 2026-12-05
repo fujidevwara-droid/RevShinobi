@@ -87,7 +87,8 @@ struct ElemDef
 	float pivotY = 0.5f;
 	bool flipX = false;
 	float alpha = 1.0f; // preview opacity (the radial bars are empty in the game)
-	int z = 0;          // draw order, mirrors the z order used by HudLayer.cpp
+	int z = 0;          // built-in z order, the value HudLayer.cpp used before it became data
+	bool batched = false; // child of HudLayer::uiBatch: only ordered against the other batch children
 	float w = 0;        // Region size
 	float h = 0;
 
@@ -119,13 +120,18 @@ public:
 	bool isOverride(int elem, Platform p, Mode m) const; // duel mode only: has its own placement
 	Place builtin(int elem, Platform p, Mode m) const;
 
+	// Z order of an element (one value for every platform and mode).
+	int z(int elem) const { return z_[elem]; }
+	int builtinZ(int elem) const;
+	void setZ(int elem, int z);
+
 	void set(int elem, Platform p, Mode m, const Place &place);
 	void resetElem(int elem, Platform p, Mode m);
 	void resetAll(Platform p, Mode m);
 	// Drop the duel override so the element follows its normal placement again.
 	void clearOverride(int elem, Platform p);
 
-	bool operator==(const Layout &o) const { return cells_ == o.cells_; }
+	bool operator==(const Layout &o) const { return cells_ == o.cells_ && z_ == o.z_; }
 	bool operator!=(const Layout &o) const { return !(*this == o); }
 
 	// The complete block, from the BEGIN marker line to the END marker line (no trailing newline).
@@ -142,6 +148,7 @@ public:
 private:
 	using Cell = std::array<std::optional<Place>, 2>; // [mode]
 	std::vector<std::array<Cell, 2>> cells_;          // [elem][platform][mode]
+	std::vector<int> z_;                              // [elem]
 };
 
 std::string formatFloat(float v); // "-106.0f", "98.5f"

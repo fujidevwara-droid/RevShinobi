@@ -28,3 +28,32 @@ Command line: `DebugTool.exe [path to HudLayer.cpp or the repository folder]`. W
 
 Files: `Editor.cpp` (GDI+ / Win32 UI), `HudModel.*` (layout data, read / write of the block, no Windows code),
 `Assets.*` (plist atlases and bitmap fonts, read the way this engine reads them), `main.cpp`.
+
+## HP / CKR bar update modes
+
+**Layout menu > HP / CKR bar update** has one entry for each of Player HP, Player CKR, Enemy HP and Enemy CKR:
+
+* **Rotate** (default): the game's own update, unchanged.
+* **Scale**: the bar is scaled by its current percentage along **X** or **Y**; the **anchor** (X: Left / Center / Right,
+  Y: Top / Center / Bottom) is the edge that stays put. At 1% the bar keeps 1% of its size on that axis.
+
+Ctrl+S writes the update code itself into the `HUDBARS:BEGIN` ... `HUDBARS:END` block of `HudLayer.cpp` (only the chosen
+branch of each bar is emitted, there is no runtime option and nothing is added to the `HudLayer` class). Rebuild the game to
+see it. Files: `BarModes.*` (model and code generator, no Windows code).
+
+## Bar preview
+
+The strip under the canvas has number boxes for **HP %**, **CKR %**, **Enemy HP %**, **Enemy CKR %**, **Max HP** and
+**Chakra bars** (Enter applies, Up / Down step by 1, Shift x10, Tab moves on; the enemy boxes work in Duels only).
+The four bars in the canvas are drawn at those percentages in their current update mode (Rotate or Scale), and the HP number,
+EXP percent and chakra BARS labels follow the values. These values are for previewing only and are never saved.
+
+## Z order
+
+The side panel has a **Z order** box for the selected element (any element in the list). Type a number, or use Up / Down
+(Shift x10). The canvas draws in that order and the numbers are saved in the `kZ` table of the `HUDLAYOUT` block;
+`HudLayer.cpp` reads them through `HudLayout::z()` (and `HudLayout::place()`), so the game stacks the elements the same way.
+The defaults are the values that used to be hard coded. "Reset to default" also resets the Z order.
+
+Elements that live in the UI batch (status bar backgrounds, joystick, attack / skill / item buttons) are ordered against each
+other only; as a group they sit at z 0, below the rest. The panel says so for those elements.

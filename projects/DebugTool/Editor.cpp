@@ -23,6 +23,7 @@ using std::min;
 #include <vector>
 
 #include "Assets.h"
+#include "BarModes.h"
 #include "Editor.h"
 #include "HudModel.h"
 
@@ -43,6 +44,8 @@ namespace
 
 constexpr float kTopBar = 46.0f;
 constexpr float kStatusBar = 26.0f;
+constexpr float kPreviewH = 36.0f; // bar preview strip under the canvas
+constexpr int kPrevCount = 6;      // HP, CKR, enemy HP, enemy CKR, max HP, chakra bars
 constexpr float kPanelW = 320.0f;
 constexpr float kRowH = 22.0f;
 constexpr float kCanvasMargin = 24.0f;
@@ -86,6 +89,16 @@ enum MenuId
 	ID_RESET_ELEM = 1310,
 	ID_RESET_ALL = 1311,
 	ID_OPEN_FILE = 1320,
+	ID_BAR = 1400, // + bar * 16 + BarItem
+};
+
+enum BarItem
+{
+	BARI_ROTATE = 0,
+	BARI_SCALE,
+	BARI_AXIS_X,
+	BARI_AXIS_Y,
+	BARI_ANCHOR0, // + 0..2
 };
 
 enum Button
@@ -135,6 +148,18 @@ struct Editor
 	std::vector<hud::Layout> undo, redo;
 	bool fileHasBlock = false;
 
+	// HP / CKR bar update modes (HUDBARS block of HudLayer.cpp)
+	hud::BarModes bars;
+	std::string savedBars;
+	bool fileHasBars = false;
+
+	// Bar preview values (editor only, never saved): percent of HP / CKR / enemy HP / enemy CKR,
+	// the max HP shown in the HP numbers and the whole chakra bars shown in Duels.
+	float prevPct[4] = { 100, 100, 100, 100 };
+	float prevMaxHp = 2500;
+	int prevBars = 0;
+	HWND edPrev[kPrevCount] = {};
+
 	// view state
 	hud::Platform platform = hud::Platform::Desktop;
 	hud::Mode mode = hud::Mode::Normal;
@@ -171,7 +196,7 @@ struct Editor
 	int memW = 0, memH = 0;
 
 	// child controls
-	HWND edX = nullptr, edY = nullptr, edScale = nullptr;
+	HWND edX = nullptr, edY = nullptr, edScale = nullptr, edZ = nullptr;
 	bool syncing = false;
 };
 
@@ -227,7 +252,7 @@ void setStatus(const std::wstring &s)
 
 void redraw() { InvalidateRect(g->hwnd, nullptr, FALSE); }
 
-bool isDirty() { return g->layout.generate("\n") != g->savedBlock; }
+bool isDirty() { return g->layout.generate("\n") != g->savedBlock || g->bars.generate("\n") != g->savedBars; }
 
 // ---------------------------------------------------------------------------------------
 // Preview content: frames, fonts
@@ -315,7 +340,59 @@ gp::Bitmap *fontPage(const hud::BmFont &font)
 
 gp::RectF canvasRect()
 {
-	return gp::RectF(0, kTopBar, (float)g->cw - kPanelW, (float)g->ch - kTopBar - kStatusBar);
+	return gp::RectF(0, kTopBar, (float)g->cw - kPanelW, (float)g->ch - kTopBar - kStatusBar - kPreviewH);
+}
+
+gp::RectF previewStripRect()
+{
+	return gp::RectF(0, (float)g->ch - kStatusBar - kPreviewH, (float)g->cw - kPanelW, kPreviewH);
+}
+
+// Slot i of the strip: a label on the left, the edit box on the right.
+gp::RectF previewSlotRect(int i)
+{
+	const gp::RectF s = previewStripRect();
+	const float w = std::min(150.0f, (s.Width - 8.0f) / (float)kPrevCount);
+	return gp::RectF(s.X + 8.0f + w * (float)i, s.Y, w, s.Height);
+}
+
+gp::RectF previewEditRect(int i)
+{
+	const gp::RectF r = previewSlotRect(i);
+	const float ew = std::max(34.0f, r.Width * 0.38f);
+	return gp::RectF(r.GetRight() - ew - 6.0f, r.Y + 6.0f, ew, 24.0f);
+}
+
+// Text of a label element in the preview: the HP and chakra numbers follow the preview values.
+std::string labelText(int e)
+{
+	const hud::ElemDef &d = hud::Layout::catalog()[e];
+	auto hp = [&](float pct) { return std::to_string((int)std::lround(g->prevMaxHp * pct / 100.0f)); };
+	auto bars = [&]() { return std::to_string(g->prevBars) + (g->prevBars == 1 ? " BAR" : " BARS"); };
+	if (d.id == "HpLabel")
+		return hp(g->prevPct[0]);
+	if (d.id == "EnemyHpLabel")
+		return hp(g->prevPct[2]);
+	if (d.id == "ExpLabel")
+		return g->mode == hud::Mode::Duel ? bars() : std::to_string((int)std::lround(g->prevPct[1])) + "%";
+	if (d.id == "EnemyExpLabel")
+		return bars();
+	return d.frame;
+}
+
+bool barOfElem(const hud::ElemDef &d, hud::BarId &out)
+{
+	if (d.id == "HpBar")
+		out = hud::BarId::PlayerHp;
+	else if (d.id == "ExpBar")
+		out = hud::BarId::PlayerCkr;
+	else if (d.id == "EnemyHpBar")
+		out = hud::BarId::EnemyHp;
+	else if (d.id == "EnemyExpBar")
+		out = hud::BarId::EnemyCkr;
+	else
+		return false;
+	return true;
 }
 
 float zoom()
@@ -385,7 +462,7 @@ bool elementGeo(int e, hud::Platform p, hud::Mode m, Geo &out)
 	case hud::Kind::Label:
 	{
 		hud::BmFont *font = fontFor(d.font);
-		out.cw = font ? font->textWidth(d.frame) : 40.0f;
+		out.cw = font ? font->textWidth(labelText(e)) : 40.0f;
 		out.ch = font ? (float)font->lineHeight() : 20.0f;
 		break;
 	}
@@ -505,6 +582,60 @@ void drawLabelText(gp::Graphics &gr, const hud::BmFont &font, const std::string 
 	}
 }
 
+// An HP / CKR bar at the preview percentage, updated the way HudLayer.cpp will update it.
+// Rotate: the HP half ring is rotated, the chakra ring is a radial timer (what the game does).
+// Scale: the full sprite is scaled along X or Y towards the chosen edge.
+void drawBar(gp::Graphics &gr, const hud::ElemDef &d, const hud::Frame &f, const gp::RectF &box, float px, hud::BarId id)
+{
+	const hud::BarSetting s = g->bars.get(id);
+	const float frac = std::max(0.0f, std::min(1.0f, g->prevPct[(int)id] / 100.0f));
+	const bool ckr = id == hud::BarId::PlayerCkr || id == hud::BarId::EnemyCkr;
+	const float cx = box.X + box.Width / 2.0f, cy = box.Y + box.Height / 2.0f;
+
+	const gp::GraphicsState st = gr.Save();
+	if (s.mode == hud::BarMode::Scale)
+	{
+		const bool alongX = s.axis == hud::BarAxis::X;
+		float ax = cx, ay = cy; // the edge that stays put
+		if (alongX)
+			ax = s.anchor == 0 ? box.X : (s.anchor == 2 ? box.GetRight() : cx);
+		else
+			ay = s.anchor == 0 ? box.Y : (s.anchor == 2 ? box.GetBottom() : cy);
+		const float k = std::max(0.0001f, frac);
+		gr.TranslateTransform(ax, ay);
+		gr.ScaleTransform(alongX ? k : 1.0f, alongX ? 1.0f : k);
+		gr.TranslateTransform(-ax, -ay);
+		if (frac > 0.0f)
+			drawFrame(gr, f, box.X, box.Y, px, d.flipX, 1.0f);
+	}
+	else if (!ckr)
+	{
+		const float deg = (id == hud::BarId::PlayerHp ? -1.0f : 1.0f) * (1.0f - frac) * 180.0f;
+		gr.TranslateTransform(cx, cy);
+		gr.RotateTransform(deg);
+		gr.TranslateTransform(-cx, -cy);
+		drawFrame(gr, f, box.X, box.Y, px, d.flipX, 1.0f);
+	}
+	else
+	{
+		// ProgressTimer value as the game sets it: the player's level EXP bar maps 0..100% to 50..100.
+		const float raw = (g->mode == hud::Mode::Normal && id == hud::BarId::PlayerCkr) ? (1.0f + frac) * 50.0f : frac * 100.0f;
+		if (raw >= 100.0f)
+			drawFrame(gr, f, box.X, box.Y, px, d.flipX, 1.0f);
+		else if (raw > 0.0f)
+		{
+			// Radial from 12 o'clock, reversed (counter-clockwise); the enemy ring is mirrored in X.
+			const float r = std::sqrt(box.Width * box.Width + box.Height * box.Height);
+			const float sweep = raw * 3.6f * (id == hud::BarId::PlayerCkr ? -1.0f : 1.0f);
+			gp::GraphicsPath pie;
+			pie.AddPie(cx - r, cy - r, 2.0f * r, 2.0f * r, -90.0f, sweep);
+			gr.SetClip(&pie, gp::CombineModeIntersect);
+			drawFrame(gr, f, box.X, box.Y, px, d.flipX, 1.0f);
+		}
+	}
+	gr.Restore(st);
+}
+
 void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 {
 	const hud::ElemDef &d = hud::Layout::catalog()[e];
@@ -521,6 +652,12 @@ void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 			drawMissing(gr, box, d.frame);
 			break;
 		}
+		hud::BarId barId;
+		if (barOfElem(d, barId))
+		{
+			drawBar(gr, d, *f, box, px, barId);
+			break;
+		}
 		drawFrame(gr, *f, box.X, box.Y, px, d.flipX, d.alpha);
 		if (!d.overlay.empty())
 		{
@@ -532,7 +669,7 @@ void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 	case hud::Kind::Label:
 	{
 		if (hud::BmFont *font = fontFor(d.font))
-			drawLabelText(gr, *font, d.frame, box.X, box.Y, px);
+			drawLabelText(gr, *font, labelText(e), box.X, box.Y, px);
 		else
 			drawMissing(gr, box, d.font);
 		break;
@@ -579,7 +716,7 @@ void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 // Layout of the window
 // ---------------------------------------------------------------------------------------
 
-constexpr float kPropsH = 270.0f;
+constexpr float kPropsH = 300.0f;
 
 gp::RectF panelRect() { return gp::RectF((float)g->cw - kPanelW, kTopBar, kPanelW, (float)g->ch - kTopBar - kStatusBar); }
 
@@ -599,7 +736,7 @@ gp::RectF anchorCellRect(int i)
 	return gp::RectF(gx + (i % 3) * cell, gy + (i / 3) * cell, cell - 2, cell - 2);
 }
 
-gp::RectF editRowRect(int row) // 0 X, 1 Y, 2 Scale
+gp::RectF editRowRect(int row) // 0 X, 1 Y, 2 Scale, 3 Z order
 {
 	const gp::RectF p = panelRect();
 	return gp::RectF(p.X + 168, propsTop() + 52.0f + row * 30.0f, 140, 24);
@@ -615,8 +752,8 @@ gp::RectF buttonRect(int b)
 	case BTN_RELOAD: return gp::RectF(354, 7, 84, 32);
 	case BTN_UNDO: return gp::RectF(448, 7, 64, 32);
 	case BTN_REDO: return gp::RectF(518, 7, 64, 32);
-	case BTN_RESET: return gp::RectF(p.X + 14, propsTop() + 144.0f, 140, 28);
-	case BTN_FOLLOW: return gp::RectF(p.X + 164, propsTop() + 144.0f, 144, 28);
+	case BTN_RESET: return gp::RectF(p.X + 14, propsTop() + 184.0f, 140, 28);
+	case BTN_FOLLOW: return gp::RectF(p.X + 164, propsTop() + 184.0f, 144, 28);
 	}
 	return gp::RectF();
 }
@@ -694,7 +831,7 @@ void syncEdits()
 {
 	g->syncing = true;
 	const bool any = g->selected >= 0;
-	for (HWND h : { g->edX, g->edY, g->edScale })
+	for (HWND h : { g->edX, g->edY, g->edScale, g->edZ })
 		ShowWindow(h, any ? SW_SHOW : SW_HIDE);
 	if (any)
 	{
@@ -702,6 +839,7 @@ void syncEdits()
 		SetWindowTextW(g->edX, numText(p.x).c_str());
 		SetWindowTextW(g->edY, numText(p.y).c_str());
 		SetWindowTextW(g->edScale, numText(p.scale).c_str());
+		SetWindowTextW(g->edZ, std::to_wstring(g->layout.z(g->selected)).c_str());
 		EnableWindow(g->edScale, hud::Layout::catalog()[g->selected].canScale ? TRUE : FALSE);
 	}
 	g->syncing = false;
@@ -779,7 +917,8 @@ void commitEdits()
 	};
 	hud::Place p = curPlace(g->selected);
 	float x = p.x, y = p.y, s = p.scale;
-	if (!parse(g->edX, x) || !parse(g->edY, y) || !parse(g->edScale, s))
+	float zf = (float)g->layout.z(g->selected);
+	if (!parse(g->edX, x) || !parse(g->edY, y) || !parse(g->edScale, s) || !parse(g->edZ, zf))
 	{
 		syncEdits();
 		return;
@@ -791,12 +930,69 @@ void commitEdits()
 	q.x = x;
 	q.y = y;
 	q.scale = s;
-	if (q != p)
+	const int newZ = (int)std::lround(zf);
+	if (q != p || newZ != g->layout.z(g->selected))
 	{
 		pushUndo();
-		setPlace(g->selected, q);
+		if (q != p)
+			setPlace(g->selected, q);
+		g->layout.setZ(g->selected, newZ);
 	}
 	syncEdits();
+	redraw();
+}
+
+int previewEditIndex(HWND h)
+{
+	for (int i = 0; i < kPrevCount; ++i)
+		if (g->edPrev[i] && g->edPrev[i] == h)
+			return i;
+	return -1;
+}
+
+float previewValue(int i)
+{
+	return i < 4 ? g->prevPct[i] : (i == 4 ? g->prevMaxHp : (float)g->prevBars);
+}
+
+// Enemy values only exist in the Duels arena.
+bool previewEditUsable(int i)
+{
+	return g->mode == hud::Mode::Duel || (i != 2 && i != 3 && i != 5);
+}
+
+void syncPreviewEdits()
+{
+	g->syncing = true;
+	for (int i = 0; i < kPrevCount; ++i)
+	{
+		if (!g->edPrev[i])
+			continue;
+		SetWindowTextW(g->edPrev[i], numText(previewValue(i)).c_str());
+		EnableWindow(g->edPrev[i], previewEditUsable(i) ? TRUE : FALSE);
+	}
+	g->syncing = false;
+}
+
+// Reads the text of one preview box; a bad number puts the old value back.
+void commitPreview(int i)
+{
+	if (g->syncing || i < 0 || !g->edPrev[i])
+		return;
+	wchar_t buf[64] = {};
+	GetWindowTextW(g->edPrev[i], buf, 64);
+	wchar_t *end = nullptr;
+	const double v = std::wcstod(buf, &end);
+	if (end != buf)
+	{
+		if (i < 4)
+			g->prevPct[i] = (float)std::max(0.0, std::min(100.0, v));
+		else if (i == 4)
+			g->prevMaxHp = (float)std::max(1.0, std::min(99999.0, v));
+		else
+			g->prevBars = (int)std::max(0.0, std::min(99.0, std::floor(v)));
+	}
+	syncPreviewEdits();
 	redraw();
 }
 
@@ -804,6 +1000,49 @@ WNDPROC gOrigEdit = nullptr;
 
 LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
+	const int pi = previewEditIndex(h);
+	if (pi >= 0)
+	{
+		if (m == WM_KEYDOWN)
+		{
+			if (w == VK_RETURN || w == VK_ESCAPE)
+			{
+				if (w == VK_RETURN)
+					commitPreview(pi);
+				else
+					syncPreviewEdits();
+				SetFocus(g->hwnd);
+				return 0;
+			}
+			if (w == VK_UP || w == VK_DOWN)
+			{
+				wchar_t buf[64] = {};
+				GetWindowTextW(h, buf, 64);
+				const float step = (pi == 4 ? 100.0f : 1.0f) * ((GetKeyState(VK_SHIFT) & 0x8000) ? 10.0f : 1.0f) * (w == VK_UP ? 1.0f : -1.0f);
+				SetWindowTextW(h, numText((float)std::wcstod(buf, nullptr) + step).c_str());
+				commitPreview(pi);
+				return 0;
+			}
+			if (w == VK_TAB)
+			{
+				const bool back = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+				int n = pi;
+				for (int k = 0; k < kPrevCount; ++k)
+				{
+					n = (n + (back ? kPrevCount - 1 : 1)) % kPrevCount;
+					if (previewEditUsable(n))
+						break;
+				}
+				commitPreview(pi);
+				SetFocus(g->edPrev[n]);
+				SendMessageW(g->edPrev[n], EM_SETSEL, 0, -1);
+				return 0;
+			}
+		}
+		if (m == WM_CHAR && (w == VK_RETURN || w == VK_ESCAPE || w == VK_TAB))
+			return 0;
+		return CallWindowProcW(gOrigEdit, h, m, w, l);
+	}
 	if (m == WM_KEYDOWN)
 	{
 		if (w == VK_RETURN)
@@ -822,7 +1061,7 @@ LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l)
 		{
 			wchar_t buf[64] = {};
 			GetWindowTextW(h, buf, 64);
-			const float base = h == g->edScale ? 0.05f : 1.0f;
+			const float base = h == g->edScale ? 0.05f : 1.0f; // X, Y and Z step by 1
 			const float step = base * ((GetKeyState(VK_SHIFT) & 0x8000) ? 10.0f : 1.0f) * (w == VK_UP ? 1.0f : -1.0f);
 			const float v = (float)std::wcstod(buf, nullptr) + step;
 			SetWindowTextW(h, numText(v).c_str());
@@ -832,11 +1071,11 @@ LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l)
 		if (w == VK_TAB)
 		{
 			const bool back = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
-			HWND order[3] = { g->edX, g->edY, g->edScale };
-			int i = h == g->edX ? 0 : (h == g->edY ? 1 : 2);
-			i = (i + (back ? 2 : 1)) % 3;
+			HWND order[4] = { g->edX, g->edY, g->edScale, g->edZ };
+			int i = h == g->edX ? 0 : (h == g->edY ? 1 : (h == g->edScale ? 2 : 3));
+			i = (i + (back ? 3 : 1)) % 4;
 			if (!IsWindowEnabled(order[i]))
-				i = (i + (back ? 2 : 1)) % 3;
+				i = (i + (back ? 3 : 1)) % 4;
 			commitEdits();
 			SetFocus(order[i]);
 			SendMessageW(order[i], EM_SETSEL, 0, -1);
@@ -852,10 +1091,17 @@ void positionControls()
 {
 	if (!g->edX)
 		return;
-	const gp::RectF rx = editRowRect(0), ry = editRowRect(1), rs = editRowRect(2);
+	const gp::RectF rx = editRowRect(0), ry = editRowRect(1), rs = editRowRect(2), rz = editRowRect(3);
 	MoveWindow(g->edX, (int)rx.X, (int)rx.Y, (int)rx.Width, (int)rx.Height, TRUE);
 	MoveWindow(g->edY, (int)ry.X, (int)ry.Y, (int)ry.Width, (int)ry.Height, TRUE);
 	MoveWindow(g->edScale, (int)rs.X, (int)rs.Y, (int)rs.Width, (int)rs.Height, TRUE);
+	MoveWindow(g->edZ, (int)rz.X, (int)rz.Y, (int)rz.Width, (int)rz.Height, TRUE);
+	for (int i = 0; i < kPrevCount; ++i)
+	{
+		const gp::RectF r = previewEditRect(i);
+		if (g->edPrev[i])
+			MoveWindow(g->edPrev[i], (int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, TRUE);
+	}
 }
 
 void createControls()
@@ -863,7 +1109,7 @@ void createControls()
 	g->editFont = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
 							  CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
 	HINSTANCE inst = (HINSTANCE)GetWindowLongPtrW(g->hwnd, GWLP_HINSTANCE);
-	HWND *targets[3] = { &g->edX, &g->edY, &g->edScale };
+	HWND *targets[4] = { &g->edX, &g->edY, &g->edScale, &g->edZ };
 	for (HWND *t : targets)
 	{
 		*t = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL, 0, 0, 10, 10, g->hwnd, nullptr, inst, nullptr);
@@ -872,8 +1118,15 @@ void createControls()
 		if (!gOrigEdit)
 			gOrigEdit = prev;
 	}
+	for (int i = 0; i < kPrevCount; ++i)
+	{
+		g->edPrev[i] = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, g->hwnd, nullptr, inst, nullptr);
+		SendMessageW(g->edPrev[i], WM_SETFONT, (WPARAM)g->editFont, TRUE);
+		SetWindowLongPtrW(g->edPrev[i], GWLP_WNDPROC, (LONG_PTR)editProc);
+	}
 	positionControls();
 	syncEdits();
+	syncPreviewEdits();
 }
 
 // ---------------------------------------------------------------------------------------
@@ -952,6 +1205,8 @@ bool loadLayout()
 	g->undo.clear();
 	g->redo.clear();
 	g->fileHasBlock = false;
+	g->bars = hud::BarModes();
+	g->fileHasBars = false;
 
 	std::vector<std::string> warnings;
 	bool ok = false;
@@ -963,14 +1218,21 @@ bool loadLayout()
 	else
 	{
 		g->fileHasBlock = g->layout.parse(text, warnings);
+		std::vector<std::string> barWarnings;
+		g->fileHasBars = g->bars.parse(text, barWarnings);
 		if (!g->fileHasBlock)
 			setStatus(L"HudLayer.cpp has no HUDLAYOUT block yet: showing the defaults, saving will fail until it is added.");
 		else if (!warnings.empty())
 			setStatus(W(warnings.front()));
+		else if (!g->fileHasBars)
+			setStatus(L"Loaded the layout. HudLayer.cpp has no HUDBARS block: bar update modes can not be saved until it is added.");
+		else if (!barWarnings.empty())
+			setStatus(W(barWarnings.front()));
 		else
 			setStatus(L"Loaded " + g->hudCpp.filename().wstring());
 	}
 	g->savedBlock = g->layout.generate("\n");
+	g->savedBars = g->bars.generate("\n");
 	syncEdits();
 	return ok && g->fileHasBlock;
 }
@@ -1018,6 +1280,19 @@ bool saveLayout()
 		return false;
 	}
 
+	// The bar update code. A file without the HUDBARS block can still be saved as long as every
+	// bar is on Rotate (nothing to write); otherwise stop before touching the file.
+	if (hud::BarModes::hasBlock(text))
+		hud::BarModes::replaceBlock(text, g->bars.generate(hud::Layout::detectEol(text)));
+	else if (!g->bars.isDefault())
+	{
+		MessageBoxW(g->hwnd,
+					L"HudLayer.cpp has no HUDBARS:BEGIN / HUDBARS:END block, so the bar update modes can not be written.\n\n"
+					L"Nothing was written.",
+					L"DebugTool", MB_OK | MB_ICONERROR);
+		return false;
+	}
+
 	std::error_code ec;
 	fs::path bak = g->hudCpp;
 	bak += ".bak";
@@ -1040,7 +1315,9 @@ bool saveLayout()
 	std::fclose(f);
 
 	g->savedBlock = g->layout.generate("\n");
+	g->savedBars = g->bars.generate("\n");
 	g->fileHasBlock = true;
+	g->fileHasBars = hud::BarModes::hasBlock(text);
 	setStatus(L"Saved to " + g->hudCpp.filename().wstring() + L" (previous version: HudLayer.cpp.bak). Rebuild the game to see it.");
 	redraw();
 	return true;
@@ -1078,7 +1355,16 @@ std::vector<int> drawOrder()
 	for (int e = 0; e < (int)cat.size(); ++e)
 		if (g->layout.exists(e, g->mode))
 			v.push_back(e);
-	std::stable_sort(v.begin(), v.end(), [&](int a, int b) { return cat[a].z < cat[b].z; });
+	// The game's order: the UI batch is one node at z 0 holding its own children, so its elements
+	// sort as z 0 (before other z 0 elements, which are added after it) and among themselves by z.
+	auto key = [&](int e) { return cat[e].batched ? 0 : g->layout.z(e); };
+	std::stable_sort(v.begin(), v.end(), [&](int a, int b) {
+		if (key(a) != key(b))
+			return key(a) < key(b);
+		if (cat[a].batched != cat[b].batched)
+			return cat[a].batched;
+		return cat[a].batched ? g->layout.z(a) < g->layout.z(b) : false;
+	});
 	return v;
 }
 
@@ -1326,6 +1612,9 @@ void drawPanel(gp::Graphics &gr)
 	drawText(gr, L"X", gp::RectF(p.X + 124, editRowRect(0).Y, 40, 24), g->fontNormal.get(), C(200, 206, 220));
 	drawText(gr, L"Y", gp::RectF(p.X + 124, editRowRect(1).Y, 40, 24), g->fontNormal.get(), C(200, 206, 220));
 	drawText(gr, L"Scale", gp::RectF(p.X + 124, editRowRect(2).Y, 44, 24), g->fontNormal.get(), d.canScale ? C(200, 206, 220) : C(100, 106, 120));
+	drawText(gr, L"Z order", gp::RectF(p.X + 14, editRowRect(3).Y, 100, 24), g->fontNormal.get(), C(200, 206, 220));
+	if (d.batched)
+		drawText(gr, L"in the UI batch: only orders against other batch elements", gp::RectF(p.X + 14, editRowRect(3).Y + 22, p.Width - 28, 16), g->fontTag.get(), C(150, 160, 180));
 
 	const bool canFollow = g->mode == hud::Mode::Duel && d.inNormal && g->layout.isOverride(g->selected, g->platform, g->mode);
 	drawButton(gr, BTN_RESET, L"Reset to default", true, false);
@@ -1335,7 +1624,7 @@ void drawPanel(gp::Graphics &gr)
 	elementGeo(g->selected, g->platform, g->mode, geo);
 	const hud::Place def = g->layout.builtin(g->selected, g->platform, g->mode);
 	wchar_t line[200];
-	float y = top + 182;
+	float y = top + 220;
 	std::swprintf(line, 200, L"On screen: (%.1f, %.1f)   size %.0f x %.0f", geo.posX, geo.posY, geo.cw * geo.scale, geo.ch * geo.scale);
 	drawText(gr, line, gp::RectF(p.X + 12, y, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
 	const std::wstring defText = L"Default: " + W(hud::anchorName(def.anchor)) + L" (" + numText(def.x) + L", " + numText(def.y) + L")";
@@ -1346,6 +1635,23 @@ void drawPanel(gp::Graphics &gr)
 		drawText(gr, L"Duels follow the Normal layout (move it to override).", gp::RectF(p.X + 12, y + 36, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
 	if (!d.canScale)
 		drawText(gr, L"The game animates this element's scale, so scale is not used.", gp::RectF(p.X + 12, y + 54, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
+}
+
+void drawPreviewStrip(gp::Graphics &gr)
+{
+	const gp::RectF s = previewStripRect();
+	gp::SolidBrush bg(C(28, 31, 39));
+	gr.FillRectangle(&bg, s);
+	gp::Pen edge(C(255, 255, 255, 25), 1.0f);
+	gr.DrawLine(&edge, s.X, s.Y, s.GetRight(), s.Y);
+	static const wchar_t *const names[kPrevCount] = { L"HP %", L"CKR %", L"Enemy HP %", L"Enemy CKR %", L"Max HP", L"Chakra bars" };
+	for (int i = 0; i < kPrevCount; ++i)
+	{
+		const gp::RectF slot = previewSlotRect(i);
+		const gp::RectF er = previewEditRect(i);
+		drawText(gr, names[i], gp::RectF(slot.X, slot.Y, er.X - slot.X - 2.0f, slot.Height), g->fontSmall.get(),
+				 previewEditUsable(i) ? C(170, 178, 196) : C(95, 100, 114), gp::StringAlignmentFar);
+	}
 }
 
 void drawStatus(gp::Graphics &gr)
@@ -1398,6 +1704,7 @@ void paint()
 		drawPanel(gr);
 		drawTopBar(gr);
 		drawStatus(gr);
+		drawPreviewStrip(gr);
 	}
 	BitBlt(hdc, 0, 0, g->cw, g->ch, g->memDC, 0, 0, SRCCOPY);
 	EndPaint(g->hwnd, &ps);
@@ -1491,6 +1798,7 @@ void setMode(hud::Mode m)
 		g->selected = -1;
 	g->listScroll = 0;
 	syncEdits();
+	syncPreviewEdits();
 	redraw();
 }
 
@@ -1531,6 +1839,32 @@ void showConfigMenu()
 	AppendMenuW(m, MF_STRING | (g->showAnchors ? MF_CHECKED : 0), ID_ANCHORS, L"Show anchor of the selection");
 	AppendMenuW(m, MF_STRING | (g->autoAnchor ? MF_CHECKED : 0), ID_AUTOANCHOR, L"Pick the nearest anchor after a drag");
 	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+
+	// HP / CKR bar update: one submenu per bar.
+	HMENU barsMenu = CreatePopupMenu();
+	for (int b = 0; b < hud::kBarCount; ++b)
+	{
+		const hud::BarSetting s = g->bars.get((hud::BarId)b);
+		HMENU bm = CreatePopupMenu();
+		const UINT base = ID_BAR + b * 16;
+		AppendMenuW(bm, MF_STRING, base + BARI_ROTATE, L"Rotate (default, the game's own update)");
+		AppendMenuW(bm, MF_STRING, base + BARI_SCALE, L"Scale (by current percentage)");
+		AppendMenuW(bm, MF_SEPARATOR, 0, nullptr);
+		const UINT grey = s.mode == hud::BarMode::Scale ? 0 : MF_GRAYED;
+		AppendMenuW(bm, MF_STRING | grey, base + BARI_AXIS_X, L"Scale direction: X");
+		AppendMenuW(bm, MF_STRING | grey, base + BARI_AXIS_Y, L"Scale direction: Y");
+		AppendMenuW(bm, MF_SEPARATOR, 0, nullptr);
+		for (int a = 0; a < 3; ++a)
+			AppendMenuW(bm, MF_STRING | grey, base + BARI_ANCHOR0 + a, (L"Anchor: " + W(hud::barAnchorName(s.axis, a))).c_str());
+		CheckMenuRadioItem(bm, base + BARI_ROTATE, base + BARI_SCALE, base + (s.mode == hud::BarMode::Scale ? BARI_SCALE : BARI_ROTATE), MF_BYCOMMAND);
+		CheckMenuRadioItem(bm, base + BARI_AXIS_X, base + BARI_AXIS_Y, base + (s.axis == hud::BarAxis::X ? BARI_AXIS_X : BARI_AXIS_Y), MF_BYCOMMAND);
+		CheckMenuRadioItem(bm, base + BARI_ANCHOR0, base + BARI_ANCHOR0 + 2, base + BARI_ANCHOR0 + s.anchor, MF_BYCOMMAND);
+		std::wstring title = W(hud::barTitle((hud::BarId)b));
+		title += s.mode == hud::BarMode::Rotate ? L"   -   Rotate" : (L"   -   Scale " + std::wstring(s.axis == hud::BarAxis::X ? L"X" : L"Y") + L", " + W(hud::barAnchorName(s.axis, s.anchor)));
+		AppendMenuW(barsMenu, MF_POPUP, (UINT_PTR)bm, title.c_str());
+	}
+	AppendMenuW(m, MF_POPUP, (UINT_PTR)barsMenu, L"HP / CKR bar update");
+	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
 	AppendMenuW(m, MF_STRING | (g->selected >= 0 ? 0 : MF_GRAYED), ID_RESET_ELEM, L"Reset selected element to its default");
 	AppendMenuW(m, MF_STRING, ID_RESET_ALL, L"Reset every element of this layout to its default");
 	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
@@ -1563,6 +1897,27 @@ void showConfigMenu()
 		g->showAnchors = !g->showAnchors;
 	else if (cmd == ID_AUTOANCHOR)
 		g->autoAnchor = !g->autoAnchor;
+	else if (cmd >= ID_BAR && cmd < ID_BAR + hud::kBarCount * 16)
+	{
+		const hud::BarId id = (hud::BarId)((cmd - ID_BAR) / 16);
+		const int item = (cmd - ID_BAR) % 16;
+		hud::BarSetting s = g->bars.get(id);
+		if (item == BARI_ROTATE)
+			s.mode = hud::BarMode::Rotate;
+		else if (item == BARI_SCALE)
+			s.mode = hud::BarMode::Scale;
+		else if (item == BARI_AXIS_X || item == BARI_AXIS_Y)
+		{
+			const hud::BarAxis axis = item == BARI_AXIS_X ? hud::BarAxis::X : hud::BarAxis::Y;
+			if (axis != s.axis)
+				s.anchor = 0; // Left / Top: the two axes have different edges
+			s.axis = axis;
+		}
+		else if (item >= BARI_ANCHOR0 && item <= BARI_ANCHOR0 + 2)
+			s.anchor = item - BARI_ANCHOR0;
+		g->bars.set(id, s);
+		setStatus(W(hud::barTitle(id)) + L" bar: " + (s.mode == hud::BarMode::Rotate ? std::wstring(L"Rotate") : L"Scale " + std::wstring(s.axis == hud::BarAxis::X ? L"X" : L"Y") + L", anchor " + W(hud::barAnchorName(s.axis, s.anchor))) + L". Save to write it into HudLayer.cpp.");
+	}
 	else if (cmd == ID_RESET_ELEM && g->selected >= 0)
 	{
 		pushUndo();
@@ -1958,7 +2313,11 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 	case WM_COMMAND:
 		if (HIWORD(wParam) == EN_KILLFOCUS)
 		{
-			commitEdits();
+			const int pi = previewEditIndex((HWND)lParam);
+			if (pi >= 0)
+				commitPreview(pi);
+			else
+				commitEdits();
 			return true;
 		}
 		return false;

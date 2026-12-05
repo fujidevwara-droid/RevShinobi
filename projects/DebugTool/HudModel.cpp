@@ -1,5 +1,6 @@
 #include "HudModel.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -97,6 +98,7 @@ struct B
 	B &flip() { d.flipX = true; return *this; }
 	B &alpha(float a) { d.alpha = a; return *this; }
 	B &z(int v) { d.z = v; return *this; }
+	B &batched() { d.batched = true; return *this; }
 	B &size(float w, float h) { d.w = w; d.h = h; return *this; }
 	B &noScale() { d.canScale = false; return *this; }
 	B &normalOnly() { d.inDuel = false; return *this; }
@@ -119,7 +121,7 @@ std::vector<ElemDef> buildCatalog()
 
 	// --- Player status (top left) ---------------------------------------------------------
 	const char *g = "Player status";
-	add(B("StatusBar", "Status bar background", g, Kind::Sprite).frame("status_bar_bg.png").pivot(0, 0).z(0)
+	add(B("StatusBar", "Status bar background", g, Kind::Sprite).frame("status_bar_bg.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::TopLeft, 0, -106)));
 	add(B("HpBar", "HP half ring", g, Kind::Sprite).frame("status_hpbar.png").z(40)
 			.normal(P(A::TopLeft, 53, -54)));
@@ -147,33 +149,33 @@ std::vector<ElemDef> buildCatalog()
 	// --- Controls --------------------------------------------------------------------------
 	g = "Controls";
 	add(B("Joystick", "Joystick (mobile, and Debug builds)", g, Kind::Sprite).frame("JoyStickBg.png").overlay("JoyStick.png")
-			.pivot(0, 0).z(0).noScale().normal(P(A::BottomLeft, 28, 16)));
-	add(B("AttackButton", "Attack button (off screen on desktop)", g, Kind::Sprite).frame("n_attack.png").pivot(0, 0).z(0)
+			.pivot(0, 0).z(0).batched().noScale().normal(P(A::BottomLeft, 28, 16)));
+	add(B("AttackButton", "Attack button (off screen on desktop)", g, Kind::Sprite).frame("n_attack.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomRight, 100, -100), P(A::BottomRight, -60, 8)));
 
-	add(B("Skill1", "Skill 1", g, Kind::Sprite).frame("{P}_skill1.png").pivot(0, 0).z(0)
+	add(B("Skill1", "Skill 1", g, Kind::Sprite).frame("{P}_skill1.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomCenter, -104, 2, 0.8f), P(A::BottomRight, -108, 2)));
-	add(B("Skill2", "Skill 2", g, Kind::Sprite).frame("{P}_skill2.png").pivot(0, 0).z(0)
+	add(B("Skill2", "Skill 2", g, Kind::Sprite).frame("{P}_skill2.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomCenter, -52, 2, 0.8f), P(A::BottomRight, -95, 50)));
-	add(B("Skill3", "Skill 3", g, Kind::Sprite).frame("{P}_skill3.png").pivot(0, 0).z(0)
+	add(B("Skill3", "Skill 3", g, Kind::Sprite).frame("{P}_skill3.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomCenter, 0, 2, 0.8f), P(A::BottomRight, -44, 71)));
-	add(B("Skill4", "Skill 4 (ougi 1)", g, Kind::Sprite).frame("{P}_skill4.png").pivot(0, 0).z(0)
+	add(B("Skill4", "Skill 4 (ougi 1)", g, Kind::Sprite).frame("{P}_skill4.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomCenter, 52, 2, 0.8f), P(A::BottomRight, -160, 2)));
-	add(B("Skill5", "Skill 5 (ougi 2)", g, Kind::Sprite).frame("{P}_skill5.png").pivot(0, 0).z(0)
+	add(B("Skill5", "Skill 5 (ougi 2)", g, Kind::Sprite).frame("{P}_skill5.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomCenter, 104, 2, 0.8f), P(A::BottomRight, -212, 2)));
 
-	add(B("Item1", "Item 1 (ramen)", g, Kind::Sprite).frame("item1.png").pivot(0, 0).z(0)
+	add(B("Item1", "Item 1 (ramen)", g, Kind::Sprite).frame("item1.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomLeft, 8, 107, 0.8f), P(A::BottomLeft, 8, 115)));
-	add(B("Item2", "Item 2 (gear item: trap)", g, Kind::Sprite).frame("item2.png").pivot(0, 0).z(0)
+	add(B("Item2", "Item 2 (gear item: trap)", g, Kind::Sprite).frame("item2.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomRight, -44, 71, 0.8f), P(A::BottomRight, -44, 123)));
-	add(B("Item3", "Item 3 (gear item: speed up / stealth)", g, Kind::Sprite).frame("item3.png").pivot(0, 0).z(0)
+	add(B("Item3", "Item 3 (gear item: speed up / stealth)", g, Kind::Sprite).frame("item3.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomRight, -108, 2, 0.8f), P(A::BottomRight, -264, 2)));
-	add(B("Item4", "Item 4 (gear item: substitution)", g, Kind::Sprite).frame("item4.png").pivot(0, 0).z(0)
+	add(B("Item4", "Item 4 (gear item: substitution)", g, Kind::Sprite).frame("item4.png").pivot(0, 0).z(0).batched()
 			.normal(P(A::BottomRight, -95, 50, 0.8f), P(A::BottomRight, -147, 50)));
 
 	// --- Top right: minimap and score ------------------------------------------------------
 	g = "Minimap and score";
-	add(B("Minimap", "Minimap frame / pause button", g, Kind::Sprite).frame("minimap_bg.png").pivot(0.5f, 1).z(1)
+	add(B("Minimap", "Minimap frame / pause button", g, Kind::Sprite).frame("minimap_bg.png").pivot(0.5f, 1).z(0)
 			.normal(P(A::TopRight, -60.5f, 0))
 			.duel(P(A::TopCenter, 0, 0))); // the corner belongs to the enemy's status bar
 	add(B("MinimapIcons", "Minimap icon area (origin, bottom left)", g, Kind::Region).frame("Minimap icons").pivot(0, 0).z(500)
@@ -208,7 +210,7 @@ std::vector<ElemDef> buildCatalog()
 			.duel(P(A::TopLeft, 70, -92)));
 
 	g = "Duels: enemy status";
-	add(B("EnemyStatusBar", "Enemy status bar background", g, Kind::Sprite).frame("status_bar_bg.png").pivot(1, 0).flip().z(0).duelOnly()
+	add(B("EnemyStatusBar", "Enemy status bar background", g, Kind::Sprite).frame("status_bar_bg.png").pivot(1, 0).flip().z(0).batched().duelOnly()
 			.duel(P(A::TopRight, 0, -106)));
 	add(B("EnemyHpBar", "Enemy HP half ring", g, Kind::Sprite).frame("status_hpbar2.png|status_hpbar.png").flip().z(40).duelOnly()
 			.duel(P(A::TopRight, -53, -54)));
@@ -228,9 +230,9 @@ std::vector<ElemDef> buildCatalog()
 			.duel(P(A::TopRight, -35, -112)));
 	add(B("EnemyGear3", "Enemy gear frame 3", g, Kind::Sprite).frame("gearbg.png").pivot(1, 0).flip().z(200).duelOnly()
 			.duel(P(A::TopRight, -70, -92)));
-	add(B("EnemyAllyIcon1", "Enemy bench icon 1", g, Kind::Sprite).frame("{E1}_rp.png").pivot(1, 0).flip().z(201).duelOnly()
+	add(B("EnemyAllyIcon1", "Enemy bench icon 1", g, Kind::Sprite).frame("{E1}_rp.png").pivot(1, 0).flip().z(200).duelOnly()
 			.duel(P(A::TopRight, 0, -92)));
-	add(B("EnemyAllyIcon2", "Enemy bench icon 2", g, Kind::Sprite).frame("{E2}_rp.png").pivot(1, 0).flip().z(201).duelOnly()
+	add(B("EnemyAllyIcon2", "Enemy bench icon 2", g, Kind::Sprite).frame("{E2}_rp.png").pivot(1, 0).flip().z(200).duelOnly()
 			.duel(P(A::TopRight, -70, -92)));
 
 	return v;
@@ -261,14 +263,23 @@ Layout::Layout()
 {
 	const auto &cat = catalog();
 	cells_.resize(cat.size());
+	z_.resize(cat.size());
 	for (size_t e = 0; e < cat.size(); ++e)
 	{
+		z_[e] = cat[e].z;
 		for (int p = 0; p < 2; ++p)
 		{
 			cells_[e][p][0] = cat[e].inNormal ? cat[e].defNormal[p] : std::nullopt;
 			cells_[e][p][1] = cat[e].defDuel[p];
 		}
 	}
+}
+
+int Layout::builtinZ(int elem) const { return catalog()[elem].z; }
+
+void Layout::setZ(int elem, int z)
+{
+	z_[elem] = std::max(-100000, std::min(100000, z));
 }
 
 bool Layout::exists(int elem, Mode m) const
@@ -328,6 +339,7 @@ void Layout::set(int elem, Platform p, Mode m, const Place &place)
 void Layout::resetElem(int elem, Platform p, Mode m)
 {
 	const auto &d = catalog()[elem];
+	z_[elem] = d.z;
 	Cell &c = cells_[elem][(int)p];
 	if (m == Mode::Normal)
 	{
@@ -424,6 +436,12 @@ std::string Layout::generate(const std::string &eol) const
 		}
 	}
 
+	line("};");
+	line("");
+	line("// Z order of every element, in the order of enum class Elem (HudLayout::z()).");
+	line("static const int kZ[] = {");
+	for (size_t e = 0; e < cat.size(); ++e)
+		line("\t" + std::to_string(z_[e]) + ", // " + cat[e].id);
 	line("};");
 	out += kEndMarker;
 	return out;
@@ -526,6 +544,20 @@ bool Layout::parse(const std::string &fileText, std::vector<std::string> &warnin
 		warnings.push_back(std::to_string(missing) + " element(s) are not in HudLayer.cpp yet and use the built-in defaults.");
 	if (rows == 0)
 		warnings.push_back("The HUDLAYOUT block has no rows, using the built-in defaults.");
+
+	// Z orders: "<number>, // <Id>" lines. A file from before the Z editor has none: defaults.
+	static const std::regex zRe(R"((-?[0-9]+)\s*,\s*// (\w+))");
+	const size_t zBegin = block.find("kZ[]");
+	if (zBegin != std::string::npos)
+	{
+		const std::string zText = block.substr(zBegin);
+		for (auto it = std::sregex_iterator(zText.begin(), zText.end(), zRe); it != std::sregex_iterator(); ++it)
+		{
+			const int elem = indexOf((*it)[2]);
+			if (elem >= 0)
+				parsed.z_[elem] = std::atoi((*it)[1].str().c_str());
+		}
+	}
 
 	*this = parsed;
 	return true;
