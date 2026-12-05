@@ -1,0 +1,187 @@
+$#include "Defines.h"
+
+$#include "Core/Provider.hpp"
+
+$#include "GameScene.h"
+
+$#include "BGLayer.h"
+$#include "CreditsLayer.h"
+$#include "GameLayer.h"
+$#include "GearLayer.h"
+$#include "GameOver.h"
+$#include "HudLayer.h"
+$#include "JoyStick.h"
+$#include "LoadLayer.h"
+$#include "PauseLayer.h"
+$#include "SelectLayer.h"
+$#include "StartMenu.h"
+
+$#include "Video/CCVideoSprite.h"
+
+$pfile "game/CharacterBase.pkg"
+
+/* ------- UI Layer ------- */
+
+/* GameScene.h */
+class GameScene : public CCScene {
+public:
+    static GameScene* create();
+	static const char *getPlatform();
+};
+
+/* StartMenu.h */
+class StartMenu : public CCLayer {
+public:
+	static StartMenu* create();
+
+	void setCheats(int cheats);
+};
+
+/* LoadLayer.h */
+class LoadLayer : public CCLayer {
+public:
+	static LoadLayer* create();
+
+//	CCArray* tempHeros;
+//	int loadNum;
+
+	bool init();
+	GameLayer* getGameLayer();
+	void setGameLayer(GameLayer* var);
+	BGLayer* getBGLayer();
+	void setBGLayer(BGLayer* var);
+	HudLayer* getHudLayer();
+	void setHudLayer(HudLayer* var);
+
+	void preloadAudio();
+	void preloadIMG();
+	void playBGM(float dt);
+	void onLoadFinish(float dt);
+};
+
+/* SelectLayer.h */
+class SelectLayer : public CCLayer {
+public:
+	~SelectLayer();
+
+	static SelectLayer *create();
+
+	void setSelectHero(const char *var);
+	void setCom1Select(const char *var);
+	void setCom2Select(const char *var);
+	void setCom3Select(const char *var);
+
+	void setSelectList(CCArray *var);
+
+	void onGameStart();
+};
+
+/* KTools.h */
+class KTools {
+public:
+	static void initTableInDB();
+	static void initColumeInDB();
+
+	static sqlite3 *prepareTableInDB();
+
+	static bool saveToSQLite(const char *table = "GameRecord", const char *column = NULL, const char *value = NULL, bool isBuy = false);
+	static string readFromSQLite(const char *table = "GameRecord", const char *column = NULL, const char *value = NULL);
+
+	static void encode(string &str, int randomKey);
+	static void decode(string &str);
+
+	static string readSQLite(const char *table, const char *column, const char *value, const char *targetColumn);
+	static void saveSQLite(const char *table, const char *relatedColumn, const char *value, const char *targetColumn, const string &targetValue, bool isPlus);
+
+	static int readWinNumFromSQL(const char *heroName);
+	static int readCoinFromSQL();
+	static const char *readRecordTimeFromSQL(const char *heroName);
+
+	static string encodeData(string data);
+
+	// Duels / Arcade records
+	static string readDuelBestTime(const char *heroName);
+	static void saveDuelBestTime(const char *heroName, const string &time);
+	static int readArcadeStreak();
+	static void saveArcadeStreak(int streak);
+	static int readArcadeBest(const char *heroName);
+	static void saveArcadeBestIfHigher(const char *heroName, int stage);
+
+	// Character unlocks
+	static bool hasUnlockRecord(const char *heroName);
+	static bool isCharacterUnlocked(const char *heroName);
+	static void unlockCharacter(const char *heroName);
+	static void lockCharacter(const char *heroName);
+	static bool isHeroUnlocked(const char *heroName);
+	static bool isHeroUnlockEligible(const char *heroName);
+	static bool tryUnlockHeroViaPurchase(const char *heroName);
+	static string getUnlockConditionLines(const char *heroName);
+
+	static void setNodeGrayscale(CCNode *node, bool enable);
+};
+
+/* CCTips.h */
+class CCTips : public CCSprite {
+public:
+	static CCTips *create(const char *tips);
+};
+
+/** CCClippingNode.h */
+class CCClippingNode : public CCNode
+{
+public:
+    static CCClippingNode* create();
+    static CCClippingNode* create(CCNode *pStencil);
+
+    bool init();
+    bool init(CCNode *pStencil);
+    void onEnter();
+    void onEnterTransitionDidFinish();
+    void onExitTransitionDidStart();
+
+    void onExit();
+    void visit();
+
+    CCNode* getStencil() const;
+    void setStencil(CCNode *pStencil);
+
+    GLfloat getAlphaThreshold() const;
+    void setAlphaThreshold(GLfloat fAlphaThreshold);
+
+    bool isInverted() const;
+    void setInverted(bool bInverted);
+};
+
+/* Video/CCVideoSprite.h */
+class CCVideoSprite : public CCSprite {
+public:
+	// nil when the video cannot be opened, getLastCreateError() says why
+	static CCVideoSprite *create(const char *path);
+	static string getLastCreateError();
+
+	void play();
+	void pause();
+	void resume();
+
+	// milliseconds (int64_t in C++, a Lua number here)
+	void seekTo(double milliseconds);
+	double getCurrentTimeMs() const;
+	double getDurationMs() const;
+	bool isPlaying() const;
+	bool isSeeking() const;
+
+	void setLoop(bool loop);
+	bool isLoop() const;
+
+	void setVolume(float volume);
+	float getVolume() const;
+
+	// function(video), function(video), function(video, message)
+	void registerFinishedHandler(LUA_FUNCTION handler);
+	void registerSeekDoneHandler(LUA_FUNCTION handler);
+	void registerErrorHandler(LUA_FUNCTION handler);
+	void unregisterLuaHandlers();
+
+	static void setPauseOnFocusLoss(bool pause);
+	static bool isPauseOnFocusLoss();
+};
