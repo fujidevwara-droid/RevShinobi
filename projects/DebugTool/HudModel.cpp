@@ -286,16 +286,18 @@ Layout::Layout()
 	}
 }
 
-int Layout::builtinZ(int elem) const { return catalog()[elem].z; }
+int Layout::builtinZ(int elem) const { return def(elem).z; }
 
 void Layout::setZ(int elem, int z)
 {
 	z_[elem] = std::max(-100000, std::min(100000, z));
+	if (isCustom(elem))
+		rebuildDef(elem - catalogCount());
 }
 
 bool Layout::exists(int elem, Mode m) const
 {
-	const auto &d = catalog()[elem];
+	const auto &d = def(elem);
 	return m == Mode::Normal ? d.inNormal : d.inDuel;
 }
 
@@ -313,11 +315,13 @@ Place Layout::get(int elem, Platform p, Mode m) const
 
 bool Layout::isOverride(int elem, Platform p, Mode m) const
 {
-	return m == Mode::Duel && catalog()[elem].inNormal && cells_[elem][(int)p][1].has_value();
+	return !isCustom(elem) && m == Mode::Duel && catalog()[elem].inNormal && cells_[elem][(int)p][1].has_value();
 }
 
 Place Layout::builtin(int elem, Platform p, Mode m) const
 {
+	if (isCustom(elem))
+		return Place{ Anchor::MiddleCenter, 0, 0, 1 };
 	const auto &d = catalog()[elem];
 	if (m == Mode::Duel && d.defDuel[(int)p])
 		return *d.defDuel[(int)p];
@@ -330,8 +334,13 @@ Place Layout::builtin(int elem, Platform p, Mode m) const
 
 void Layout::set(int elem, Platform p, Mode m, const Place &place)
 {
-	const auto &d = catalog()[elem];
 	Cell &c = cells_[elem][(int)p];
+	if (isCustom(elem))
+	{
+		c[0] = place; // one placement per platform, the mode only decides whether it is shown
+		return;
+	}
+	const auto &d = catalog()[elem];
 	if (m == Mode::Normal)
 	{
 		if (d.inNormal)
@@ -349,6 +358,12 @@ void Layout::set(int elem, Platform p, Mode m, const Place &place)
 
 void Layout::resetElem(int elem, Platform p, Mode m)
 {
+	if (isCustom(elem))
+	{
+		z_[elem] = 5000;
+		cells_[elem][(int)p][0] = Place{ Anchor::MiddleCenter, 0, 0, 1 };
+		return;
+	}
 	const auto &d = catalog()[elem];
 	z_[elem] = d.z;
 	Cell &c = cells_[elem][(int)p];
@@ -365,14 +380,14 @@ void Layout::resetElem(int elem, Platform p, Mode m)
 
 void Layout::resetAll(Platform p, Mode m)
 {
-	for (int e = 0; e < count(); ++e)
+	for (int e = 0; e < catalogCount(); ++e) // custom sprites keep their place
 		if (exists(e, m))
 			resetElem(e, p, m);
 }
 
 void Layout::clearOverride(int elem, Platform p)
 {
-	if (catalog()[elem].inNormal)
+	if (!isCustom(elem) && catalog()[elem].inNormal)
 		cells_[elem][(int)p][1].reset();
 }
 

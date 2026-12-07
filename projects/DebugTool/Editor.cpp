@@ -17,6 +17,7 @@ using std::min;
 #include <cmath>
 #include <cstdio>
 #include <cwchar>
+#include <cwctype>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -92,6 +93,7 @@ enum MenuId
 	ID_RESET_ELEM = 1310,
 	ID_RESET_ALL = 1311,
 	ID_OPEN_FILE = 1320,
+	ID_MAIN_MENU = 1330,
 	ID_BAR = 1400, // + bar * 16 + BarItem
 };
 
@@ -116,6 +118,16 @@ enum Button
 	BTN_FOLLOW,
 	BTN_SKIN_PICK,  // Sprite image: choose a replacement image
 	BTN_SKIN_RESET, // Sprite image: back to the game's own image
+	BTN_SKIN_FRAME, // Sprite image: use a frame of a game atlas
+	BTN_ADD_SPRITE, // top bar: add a custom sprite
+	BTN_SPR_FLIPX,  // custom sprite buttons
+	BTN_SPR_FLIPY,
+	BTN_SPR_NORMAL, // shown in the normal modes
+	BTN_SPR_DUEL,   // shown in Duels / Arcade
+	BTN_SPR_IMAGE,
+	BTN_SPR_DELETE,
+	BTN_SPR_FRAME,  // custom sprite: use a frame of a game atlas
+	BTN_ADD_FRAME,  // top bar: add a custom sprite from a game atlas
 	BTN_COUNT
 };
 
@@ -165,6 +177,9 @@ struct Editor
 	std::string savedSkins;
 	bool fileHasSkins = false;
 	std::map<std::string, fs::path> skinSources;
+	// Custom sprites (HUDSPRITES block): they live in `layout` (so undo covers them); this is the saved state.
+	std::string savedCustom;
+	bool fileHasCustom = false;
 	std::map<std::string, std::unique_ptr<gp::Bitmap>> skinBmp;
 
 	// Bar preview values (editor only, never saved): percent of HP / CKR / enemy HP / enemy CKR,
@@ -211,6 +226,7 @@ struct Editor
 
 	// child controls
 	HWND edX = nullptr, edY = nullptr, edScale = nullptr, edZ = nullptr;
+	HWND edRot = nullptr, edAlpha = nullptr; // custom sprites: rotation (degrees), opacity (percent)
 	bool syncing = false;
 };
 
@@ -266,7 +282,7 @@ void setStatus(const std::wstring &s)
 
 void redraw() { InvalidateRect(g->hwnd, nullptr, FALSE); }
 
-bool isDirty() { return g->layout.generate("\n") != g->savedBlock || g->bars.generate("\n") != g->savedBars || g->skins.generate("\n") != g->savedSkins; }
+bool isDirty() { return g->layout.generate("\n") != g->savedBlock || g->bars.generate("\n") != g->savedBars || g->skins.generate("\n") != g->savedSkins || g->layout.generateCustom("\n") != g->savedCustom; }
 
 // ---------------------------------------------------------------------------------------
 // Preview content: frames, fonts
@@ -357,7 +373,10 @@ fs::path skinPath(const std::string &rel)
 	return g->resDir / fs::path(rel);
 }
 
-// A replacement image as a bitmap of its own (a copy: the file is not kept open).
+void drawFrame(gp::Graphics &gr, const hud::Frame &f, float x0, float y0, float pxScale, bool flipX, float alpha);
+
+// A replacement image as a bitmap of its own (a copy: the file is not kept open). "@name": the whole
+// (untrimmed) frame of a game atlas, drawn into a bitmap.
 gp::Bitmap *skinBitmap(const std::string &rel)
 {
 	const auto it = g->skinBmp.find(rel);
@@ -365,6 +384,19 @@ gp::Bitmap *skinBitmap(const std::string &rel)
 		return it->second.get();
 
 	std::unique_ptr<gp::Bitmap> out;
+	if (hud::SpriteSkins::isFrame(rel))
+	{
+		if (const hud::Frame *f = g->atlases.find(rel.substr(1)))
+			if (f->srcW >= 1 && f->srcH >= 1)
+			{
+				out.reset(new gp::Bitmap((INT)f->srcW, (INT)f->srcH, PixelFormat32bppPARGB));
+				gp::Graphics cg(out.get());
+				drawFrame(cg, *f, 0.0f, 0.0f, 1.0f, false, 1.0f);
+			}
+		gp::Bitmap *rawFrame = out.get();
+		g->skinBmp[rel] = std::move(out);
+		return rawFrame;
+	}
 	gp::Bitmap src(skinPath(rel).c_str());
 	if (src.GetLastStatus() == gp::Ok && src.GetWidth() > 0 && src.GetHeight() > 0)
 	{
@@ -377,6 +409,14 @@ gp::Bitmap *skinBitmap(const std::string &rel)
 	gp::Bitmap *raw = out.get();
 	g->skinBmp[rel] = std::move(out);
 	return raw;
+}
+
+void drawFrame(gp::Graphics &gr, const hud::Frame &f, float x0, float y0, float pxScale, bool flipX, float alpha);
+
+// The picture of a custom sprite: its image file, or the whole (untrimmed) atlas frame drawn into a bitmap of its own.
+gp::Bitmap *customBitmap(const hud::ElemDef &d)
+{
+	return skinBitmap(d.atlasFrame ? "@" + d.frame : d.frame);
 }
 
 // The replacement image of an element in the current game mode, or null (also when its file is missing).
@@ -419,7 +459,7 @@ gp::RectF previewEditRect(int i)
 // Text of a label element in the preview: the HP and chakra numbers follow the preview values.
 std::string labelText(int e)
 {
-	const hud::ElemDef &d = hud::Layout::catalog()[e];
+	const hud::ElemDef &d = g->layout.def(e);
 	auto hp = [&](float pct) { return std::to_string((int)std::lround(g->prevMaxHp * pct / 100.0f)); };
 	auto bars = [&]() { return std::to_string(g->prevBars) + (g->prevBars == 1 ? " BAR" : " BARS"); };
 	if (d.id == "HpLabel")
@@ -492,7 +532,7 @@ std::vector<const hud::Frame *> reportFrames()
 
 bool elementGeo(int e, hud::Platform p, hud::Mode m, Geo &out)
 {
-	const hud::ElemDef &d = hud::Layout::catalog()[e];
+	const hud::ElemDef &d = g->layout.def(e);
 	const hud::Place pl = g->layout.get(e, p, m);
 	float rx, ry;
 	hud::anchorRef(pl.anchor, designW(), designH(), rx, ry);
@@ -507,6 +547,13 @@ bool elementGeo(int e, hud::Platform p, hud::Mode m, Geo &out)
 	{
 	case hud::Kind::Sprite:
 	{
+		if (d.custom)
+		{
+			gp::Bitmap *sk = customBitmap(d);
+			out.cw = sk ? (float)sk->GetWidth() : 36.0f;
+			out.ch = sk ? (float)sk->GetHeight() : 36.0f;
+			break;
+		}
 		if (m == g->mode)
 			if (gp::Bitmap *sk = skinBitmapOf(e))
 			{
@@ -607,9 +654,16 @@ void drawFrame(gp::Graphics &gr, const hud::Frame &f, float x0, float y0, float 
 }
 
 // Draws a replacement image whole: (x0, y0) is its top left corner in pixels, pxScale the size of one image pixel.
-void drawBitmap(gp::Graphics &gr, gp::Bitmap *bmp, float x0, float y0, float pxScale, bool flipX, float alpha)
+void drawBitmap(gp::Graphics &gr, gp::Bitmap *bmp, float x0, float y0, float pxScale, bool flipX, float alpha, bool flipY = false, float rotation = 0.0f)
 {
 	const float dw = (float)bmp->GetWidth() * pxScale, dh = (float)bmp->GetHeight() * pxScale;
+	const gp::GraphicsState state = gr.Save();
+	if (rotation != 0.0f) // clockwise around the centre, like Node::setRotation
+	{
+		gr.TranslateTransform(x0 + dw / 2, y0 + dh / 2);
+		gr.RotateTransform(rotation);
+		gr.TranslateTransform(-(x0 + dw / 2), -(y0 + dh / 2));
+	}
 	gp::PointF pts[3];
 	if (!flipX)
 	{
@@ -634,7 +688,14 @@ void drawBitmap(gp::Graphics &gr, gp::Bitmap *bmp, float x0, float y0, float pxS
 							   0, 0, 0, 0, 1 };
 		ia.SetColorMatrix(&cm);
 	}
+	if (flipY)
+	{
+		std::swap(pts[0].Y, pts[2].Y);
+		pts[1].Y = pts[0].Y;
+		pts[2].Y = pts[2].Y;
+	}
 	gr.DrawImage(bmp, pts, 3, 0, 0, (gp::REAL)bmp->GetWidth(), (gp::REAL)bmp->GetHeight(), gp::UnitPixel, &ia);
+	gr.Restore(state);
 }
 
 void drawMissing(gp::Graphics &gr, const gp::RectF &r, const std::string &what)
@@ -729,7 +790,7 @@ void drawBar(gp::Graphics &gr, const hud::ElemDef &d, const hud::Frame &f, const
 
 void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 {
-	const hud::ElemDef &d = hud::Layout::catalog()[e];
+	const hud::ElemDef &d = g->layout.def(e);
 	const gp::RectF box = elementRectPx(geo);
 	const float px = zoom() * geo.scale; // screen size of one source pixel
 
@@ -737,6 +798,14 @@ void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 	{
 	case hud::Kind::Sprite:
 	{
+		if (d.custom)
+		{
+			if (gp::Bitmap *sk = customBitmap(d))
+				drawBitmap(gr, sk, box.X, box.Y, px, d.flipX, d.alpha, d.flipY, d.rotation);
+			else
+				drawMissing(gr, box, d.frame);
+			break;
+		}
 		if (g->skins.has(e, g->mode))
 		{
 			// Replaced image: shown whole (the bar update preview applies to the game's own images only).
@@ -816,7 +885,7 @@ void drawElement(gp::Graphics &gr, int e, const Geo &geo)
 // Layout of the window
 // ---------------------------------------------------------------------------------------
 
-constexpr float kPropsH = 345.0f;
+constexpr float kPropsH = 350.0f;
 
 gp::RectF panelRect() { return gp::RectF((float)g->cw - kPanelW, kTopBar, kPanelW, (float)g->ch - kTopBar - kStatusBar); }
 
@@ -842,6 +911,9 @@ gp::RectF editRowRect(int row) // 0 X, 1 Y, 2 Scale, 3 Z order
 	return gp::RectF(p.X + 168, propsTop() + 52.0f + row * 30.0f, 140, 24);
 }
 
+gp::RectF editRotRect() { return gp::RectF(panelRect().X + 76, propsTop() + 222.0f, 60, 24); }
+gp::RectF editAlphaRect() { return gp::RectF(panelRect().X + 222, propsTop() + 222.0f, 86, 24); }
+
 gp::RectF buttonRect(int b)
 {
 	const gp::RectF p = panelRect();
@@ -854,8 +926,18 @@ gp::RectF buttonRect(int b)
 	case BTN_REDO: return gp::RectF(518, 7, 64, 32);
 	case BTN_RESET: return gp::RectF(p.X + 14, propsTop() + 184.0f, 140, 28);
 	case BTN_FOLLOW: return gp::RectF(p.X + 164, propsTop() + 184.0f, 144, 28);
-	case BTN_SKIN_PICK: return gp::RectF(p.X + 14, propsTop() + 306.0f, 140, 28);
-	case BTN_SKIN_RESET: return gp::RectF(p.X + 164, propsTop() + 306.0f, 144, 28);
+	case BTN_SKIN_PICK: return gp::RectF(p.X + 14, propsTop() + 306.0f, 96, 28);
+	case BTN_SKIN_FRAME: return gp::RectF(p.X + 112, propsTop() + 306.0f, 96, 28);
+	case BTN_SKIN_RESET: return gp::RectF(p.X + 210, propsTop() + 306.0f, 98, 28);
+	case BTN_ADD_SPRITE: return gp::RectF(592, 7, 100, 32);
+	case BTN_SPR_FLIPX: return gp::RectF(p.X + 14, propsTop() + 254.0f, 66, 26);
+	case BTN_SPR_FLIPY: return gp::RectF(p.X + 84, propsTop() + 254.0f, 66, 26);
+	case BTN_SPR_NORMAL: return gp::RectF(p.X + 154, propsTop() + 254.0f, 70, 26);
+	case BTN_SPR_DUEL: return gp::RectF(p.X + 228, propsTop() + 254.0f, 80, 26);
+	case BTN_SPR_IMAGE: return gp::RectF(p.X + 14, propsTop() + 286.0f, 96, 28);
+	case BTN_SPR_FRAME: return gp::RectF(p.X + 112, propsTop() + 286.0f, 96, 28);
+	case BTN_SPR_DELETE: return gp::RectF(p.X + 210, propsTop() + 286.0f, 98, 28);
+	case BTN_ADD_FRAME: return gp::RectF(696, 7, 140, 32);
 	}
 	return gp::RectF();
 }
@@ -863,15 +945,16 @@ gp::RectF buttonRect(int b)
 std::vector<ListRow> buildRows()
 {
 	std::vector<ListRow> rows;
-	const auto &cat = hud::Layout::catalog();
 	std::string lastGroup;
-	for (int e = 0; e < (int)cat.size(); ++e)
+	for (int e = 0; e < g->layout.count(); ++e)
 	{
-		if (!g->layout.exists(e, g->mode))
-			continue;
-		if (cat[e].group != lastGroup)
+		const hud::ElemDef &d = g->layout.def(e);
+		const bool here = g->layout.exists(e, g->mode);
+		if (!here && !d.custom)
+			continue; // custom sprites are listed in every mode so they can be shown again
+		if (d.group != lastGroup)
 		{
-			lastGroup = cat[e].group;
+			lastGroup = d.group;
 			ListRow h;
 			h.header = true;
 			h.text = W(lastGroup);
@@ -879,7 +962,7 @@ std::vector<ListRow> buildRows()
 		}
 		ListRow r;
 		r.elem = e;
-		r.text = W(cat[e].title);
+		r.text = W(d.title) + (here ? L"" : L"  (not shown here)");
 		rows.push_back(r);
 	}
 	return rows;
@@ -935,6 +1018,15 @@ void syncEdits()
 	const bool any = g->selected >= 0;
 	for (HWND h : { g->edX, g->edY, g->edScale, g->edZ })
 		ShowWindow(h, any ? SW_SHOW : SW_HIDE);
+	const bool isCustom = any && g->layout.isCustom(g->selected);
+	for (HWND h : { g->edRot, g->edAlpha })
+		ShowWindow(h, isCustom ? SW_SHOW : SW_HIDE);
+	if (isCustom)
+	{
+		const hud::CustomSprite &c = g->layout.custom(g->selected);
+		SetWindowTextW(g->edRot, numText(c.rotation).c_str());
+		SetWindowTextW(g->edAlpha, numText(c.opacity).c_str());
+	}
 	if (any)
 	{
 		const hud::Place p = curPlace(g->selected);
@@ -942,7 +1034,7 @@ void syncEdits()
 		SetWindowTextW(g->edY, numText(p.y).c_str());
 		SetWindowTextW(g->edScale, numText(p.scale).c_str());
 		SetWindowTextW(g->edZ, std::to_wstring(g->layout.z(g->selected)).c_str());
-		EnableWindow(g->edScale, hud::Layout::catalog()[g->selected].canScale ? TRUE : FALSE);
+		EnableWindow(g->edScale, g->layout.def(g->selected).canScale ? TRUE : FALSE);
 	}
 	g->syncing = false;
 }
@@ -1026,8 +1118,27 @@ void commitEdits()
 		return;
 	}
 	s = std::max(0.05f, std::min(10.0f, s));
-	if (!hud::Layout::catalog()[g->selected].canScale)
+	if (!g->layout.def(g->selected).canScale)
 		s = p.scale;
+	if (g->layout.isCustom(g->selected))
+	{
+		hud::CustomSprite c = g->layout.custom(g->selected);
+		float rot = c.rotation, op = c.opacity;
+		if (!parse(g->edRot, rot) || !parse(g->edAlpha, op))
+		{
+			syncEdits();
+			return;
+		}
+		rot = std::max(-360.0f, std::min(360.0f, rot));
+		op = std::max(0.0f, std::min(100.0f, op));
+		if (rot != c.rotation || op != c.opacity)
+		{
+			pushUndo();
+			c.rotation = rot;
+			c.opacity = op;
+			g->layout.setCustom(g->selected, c);
+		}
+	}
 	hud::Place q = p;
 	q.x = x;
 	q.y = y;
@@ -1163,7 +1274,7 @@ LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l)
 		{
 			wchar_t buf[64] = {};
 			GetWindowTextW(h, buf, 64);
-			const float base = h == g->edScale ? 0.05f : 1.0f; // X, Y and Z step by 1
+			const float base = h == g->edScale ? 0.05f : 1.0f; // X, Y, Z, rotation and opacity step by 1
 			const float step = base * ((GetKeyState(VK_SHIFT) & 0x8000) ? 10.0f : 1.0f) * (w == VK_UP ? 1.0f : -1.0f);
 			const float v = (float)std::wcstod(buf, nullptr) + step;
 			SetWindowTextW(h, numText(v).c_str());
@@ -1173,6 +1284,14 @@ LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l)
 		if (w == VK_TAB)
 		{
 			const bool back = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+			if (h == g->edRot || h == g->edAlpha)
+			{
+				HWND other = h == g->edRot ? g->edAlpha : g->edRot;
+				commitEdits();
+				SetFocus(other);
+				SendMessageW(other, EM_SETSEL, 0, -1);
+				return 0;
+			}
 			HWND order[4] = { g->edX, g->edY, g->edScale, g->edZ };
 			int i = h == g->edX ? 0 : (h == g->edY ? 1 : (h == g->edScale ? 2 : 3));
 			i = (i + (back ? 3 : 1)) % 4;
@@ -1198,6 +1317,9 @@ void positionControls()
 	MoveWindow(g->edY, (int)ry.X, (int)ry.Y, (int)ry.Width, (int)ry.Height, TRUE);
 	MoveWindow(g->edScale, (int)rs.X, (int)rs.Y, (int)rs.Width, (int)rs.Height, TRUE);
 	MoveWindow(g->edZ, (int)rz.X, (int)rz.Y, (int)rz.Width, (int)rz.Height, TRUE);
+	const gp::RectF rr = editRotRect(), ra = editAlphaRect();
+	MoveWindow(g->edRot, (int)rr.X, (int)rr.Y, (int)rr.Width, (int)rr.Height, TRUE);
+	MoveWindow(g->edAlpha, (int)ra.X, (int)ra.Y, (int)ra.Width, (int)ra.Height, TRUE);
 	for (int i = 0; i < kPrevCount; ++i)
 	{
 		const gp::RectF r = previewEditRect(i);
@@ -1211,7 +1333,7 @@ void createControls()
 	g->editFont = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
 							  CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
 	HINSTANCE inst = (HINSTANCE)GetWindowLongPtrW(g->hwnd, GWLP_HINSTANCE);
-	HWND *targets[4] = { &g->edX, &g->edY, &g->edScale, &g->edZ };
+	HWND *targets[6] = { &g->edX, &g->edY, &g->edScale, &g->edZ, &g->edRot, &g->edAlpha };
 	for (HWND *t : targets)
 	{
 		*t = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL, 0, 0, 10, 10, g->hwnd, nullptr, inst, nullptr);
@@ -1313,6 +1435,7 @@ bool loadLayout()
 	g->fileHasSkins = false;
 	g->skinSources.clear();
 	g->skinBmp.clear();
+	g->fileHasCustom = false;
 
 	std::vector<std::string> warnings;
 	bool ok = false;
@@ -1328,6 +1451,8 @@ bool loadLayout()
 		g->fileHasBars = g->bars.parse(text, barWarnings);
 		std::vector<std::string> skinWarnings;
 		g->fileHasSkins = g->skins.parse(text, skinWarnings);
+		std::vector<std::string> customWarnings;
+		g->fileHasCustom = g->layout.parseCustom(text, customWarnings);
 		if (!g->fileHasBlock)
 			setStatus(L"HudLayer.cpp has no HUDLAYOUT block yet: showing the defaults, saving will fail until it is added.");
 		else if (!warnings.empty())
@@ -1340,12 +1465,17 @@ bool loadLayout()
 			setStatus(L"Loaded the layout. HudLayer.cpp has no HUDSKINS block: sprite images can not be replaced until it is added.");
 		else if (!skinWarnings.empty())
 			setStatus(W(skinWarnings.front()));
+		else if (!g->fileHasCustom)
+			setStatus(L"Loaded the layout. HudLayer.cpp has no HUDSPRITES block: custom sprites can not be saved until it is added.");
+		else if (!customWarnings.empty())
+			setStatus(W(customWarnings.front()));
 		else
 			setStatus(L"Loaded " + g->hudCpp.filename().wstring());
 	}
 	g->savedBlock = g->layout.generate("\n");
 	g->savedBars = g->bars.generate("\n");
 	g->savedSkins = g->skins.generate("\n");
+	g->savedCustom = g->layout.generateCustom("\n");
 	syncEdits();
 	return ok && g->fileHasBlock;
 }
@@ -1419,10 +1549,26 @@ bool saveLayout()
 		return false;
 	}
 
+	// The custom sprites. Same rule: no block is fine while there are no sprites.
+	if (hud::Layout::hasCustomBlock(text))
+		hud::Layout::replaceCustomBlock(text, g->layout.generateCustom(hud::Layout::detectEol(text)));
+	else if (g->layout.count() > g->layout.catalogCount())
+	{
+		MessageBoxW(g->hwnd,
+					L"HudLayer.cpp has no HUDSPRITES:BEGIN / HUDSPRITES:END block, so the custom sprites can not be written.\n\n"
+					L"Nothing was written.",
+					L"DebugTool", MB_OK | MB_ICONERROR);
+		return false;
+	}
+
 	// Images picked from outside the Resources folder are copied in first, so the game never refers to a missing file.
+	std::vector<std::string> images = g->skins.usedImages();
+	for (int e = g->layout.catalogCount(); e < g->layout.count(); ++e)
+		if (!g->layout.custom(e).atlasFrame)
+			images.push_back(g->layout.custom(e).image);
 	{
 		std::error_code cec;
-		for (const std::string &rel : g->skins.usedImages())
+		for (const std::string &rel : images)
 		{
 			const auto it = g->skinSources.find(rel);
 			if (it == g->skinSources.end())
@@ -1462,7 +1608,9 @@ bool saveLayout()
 	g->savedBlock = g->layout.generate("\n");
 	g->savedBars = g->bars.generate("\n");
 	g->savedSkins = g->skins.generate("\n");
-	for (const std::string &rel : g->skins.usedImages())
+	g->savedCustom = g->layout.generateCustom("\n");
+	g->fileHasCustom = hud::Layout::hasCustomBlock(text);
+	for (const std::string &rel : images)
 		g->skinSources.erase(rel); // copied: from now on read from Resources
 	g->skinBmp.clear();
 	g->fileHasSkins = hud::SpriteSkins::hasBlock(text);
@@ -1501,19 +1649,19 @@ void drawText(gp::Graphics &gr, const std::wstring &s, const gp::RectF &r, gp::F
 std::vector<int> drawOrder()
 {
 	std::vector<int> v;
-	const auto &cat = hud::Layout::catalog();
-	for (int e = 0; e < (int)cat.size(); ++e)
+	for (int e = 0; e < g->layout.count(); ++e)
 		if (g->layout.exists(e, g->mode))
 			v.push_back(e);
 	// The game's order: the UI batch is one node at z 0 holding its own children, so its elements
 	// sort as z 0 (before other z 0 elements, which are added after it) and among themselves by z.
-	auto key = [&](int e) { return cat[e].batched ? 0 : g->layout.z(e); };
+	auto key = [&](int e) { return g->layout.def(e).batched ? 0 : g->layout.z(e); };
 	std::stable_sort(v.begin(), v.end(), [&](int a, int b) {
 		if (key(a) != key(b))
 			return key(a) < key(b);
-		if (cat[a].batched != cat[b].batched)
-			return cat[a].batched;
-		return cat[a].batched ? g->layout.z(a) < g->layout.z(b) : false;
+		const bool ba = g->layout.def(a).batched, bb = g->layout.def(b).batched;
+		if (ba != bb)
+			return ba;
+		return ba ? g->layout.z(a) < g->layout.z(b) : false;
 	});
 	return v;
 }
@@ -1552,7 +1700,7 @@ void drawSelection(gp::Graphics &gr, int e, const Geo &geo, bool selectedStyle)
 	}
 
 	// tag above (or below) the box
-	const hud::ElemDef &d = hud::Layout::catalog()[e];
+	const hud::ElemDef &d = g->layout.def(e);
 	const std::wstring tag = W(d.title) + L"   " + W(hud::anchorName(pl.anchor)) + L" (" + numText(pl.x) + L", " + numText(pl.y) + L")" +
 							 (d.canScale ? L"   x" + numText(pl.scale) : L"");
 	const float tw = 8.0f + (float)tag.size() * 6.6f;
@@ -1621,7 +1769,7 @@ void drawCanvas(gp::Graphics &gr)
 					continue;
 				gp::Pen p(C(255, 255, 255, 40), 1.0f);
 				gr.DrawRectangle(&p, box.X, box.Y, box.Width, box.Height);
-				drawText(gr, W(hud::Layout::catalog()[e].id), gp::RectF(box.X + 1, box.Y, 120, 14), g->fontTag.get(), C(255, 255, 255, 120));
+				drawText(gr, W(g->layout.def(e).id), gp::RectF(box.X + 1, box.Y, 120, 14), g->fontTag.get(), C(255, 255, 255, 120));
 			}
 		}
 		if (g->hover >= 0 && g->hover != g->selected && g->layout.exists(g->hover, g->mode))
@@ -1681,8 +1829,10 @@ void drawTopBar(gp::Graphics &gr)
 	drawButton(gr, BTN_RELOAD, L"Reload", true, false);
 	drawButton(gr, BTN_UNDO, L"Undo", !g->undo.empty(), false);
 	drawButton(gr, BTN_REDO, L"Redo", !g->redo.empty(), false);
+	drawButton(gr, BTN_ADD_SPRITE, L"Add image...", true, false);
+	drawButton(gr, BTN_ADD_FRAME, L"Add from atlas...", g->atlasesOk, false);
 
-	drawText(gr, L"HUD editor", gp::RectF(600, 0, (float)g->cw - 600 - kPanelW - 12, kTopBar), g->fontBold.get(), C(150, 160, 180),
+	drawText(gr, L"HUD editor", gp::RectF(850, 0, (float)g->cw - 850 - kPanelW - 12, kTopBar), g->fontBold.get(), C(150, 160, 180),
 			 gp::StringAlignmentFar);
 }
 
@@ -1749,7 +1899,7 @@ void drawPanel(gp::Graphics &gr)
 		return;
 	}
 
-	const hud::ElemDef &d = hud::Layout::catalog()[g->selected];
+	const hud::ElemDef &d = g->layout.def(g->selected);
 	const hud::Place pl = curPlace(g->selected);
 	drawText(gr, W(d.title), gp::RectF(p.X + 12, top, p.Width - 24, 24), g->fontBold.get(), C(235, 238, 245));
 	drawText(gr, L"Anchor (screen point)", gp::RectF(p.X + 14, top + 26, 150, 20), g->fontSmall.get(), C(130, 140, 160));
@@ -1780,19 +1930,39 @@ void drawPanel(gp::Graphics &gr)
 	const hud::Place def = g->layout.builtin(g->selected, g->platform, g->mode);
 	wchar_t line[200];
 	float y = top + 220;
+	if (!d.custom)
+	{
 	std::swprintf(line, 200, L"On screen: (%.1f, %.1f)   size %.0f x %.0f", geo.posX, geo.posY, geo.cw * geo.scale, geo.ch * geo.scale);
 	drawText(gr, line, gp::RectF(p.X + 12, y, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
 	const std::wstring defText = L"Default: " + W(hud::anchorName(def.anchor)) + L" (" + numText(def.x) + L", " + numText(def.y) + L")";
 	drawText(gr, defText, gp::RectF(p.X + 12, y + 18, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
 	if (g->layout.isOverride(g->selected, g->platform, g->mode))
 		drawText(gr, L"Duels use their own placement for this element.", gp::RectF(p.X + 12, y + 36, p.Width - 24, 18), g->fontSmall.get(), C(255, 170, 60));
-	else if (g->mode == hud::Mode::Duel && d.inNormal)
+	else if (g->mode == hud::Mode::Duel && d.inNormal && !d.custom)
 		drawText(gr, L"Duels follow the Normal layout (move it to override).", gp::RectF(p.X + 12, y + 36, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
 	if (!d.canScale)
 		drawText(gr, L"The game animates this element's scale, so scale is not used.", gp::RectF(p.X + 12, y + 54, p.Width - 24, 18), g->fontSmall.get(), C(150, 160, 180));
+	}
+
+	// Custom sprite properties
+	if (d.custom)
+	{
+		const hud::CustomSprite &c = g->layout.custom(g->selected);
+		gr.DrawLine(&sep, p.X + 8, top + 216.0f, p.GetRight() - 8, top + 216.0f);
+		drawText(gr, L"Rotation", gp::RectF(p.X + 14, editRotRect().Y, 60, 24), g->fontNormal.get(), C(200, 206, 220));
+		drawText(gr, L"Opacity %", gp::RectF(p.X + 146, editAlphaRect().Y, 72, 24), g->fontNormal.get(), C(200, 206, 220));
+		drawButton(gr, BTN_SPR_FLIPX, c.flipX ? L"Flip X *" : L"Flip X", true, c.flipX);
+		drawButton(gr, BTN_SPR_FLIPY, c.flipY ? L"Flip Y *" : L"Flip Y", true, c.flipY);
+		drawButton(gr, BTN_SPR_NORMAL, c.inNormal ? L"Normal *" : L"Normal", true, c.inNormal);
+		drawButton(gr, BTN_SPR_DUEL, c.inDuel ? L"Duels *" : L"Duels", true, c.inDuel);
+		drawButton(gr, BTN_SPR_IMAGE, L"Image file...", true, false);
+		drawButton(gr, BTN_SPR_FRAME, L"Atlas frame...", g->atlasesOk, false);
+		drawButton(gr, BTN_SPR_DELETE, L"Delete", true, false);
+		drawText(gr, (c.atlasFrame ? L"Atlas frame: " : L"Image file: ") + W(c.image), gp::RectF(p.X + 12, top + 318.0f, p.Width - 24, 28), g->fontTag.get(), C(130, 140, 160));
+	}
 
 	// Sprite image (replaced per game mode)
-	if (d.kind == hud::Kind::Sprite)
+	if (d.kind == hud::Kind::Sprite && !d.custom)
 	{
 		const float iy = top + 278.0f;
 		gr.DrawLine(&sep, p.X + 8, iy - 4, p.GetRight() - 8, iy - 4);
@@ -1801,12 +1971,13 @@ void drawPanel(gp::Graphics &gr)
 			const bool duel = g->mode == hud::Mode::Duel;
 			const bool has = g->skins.has(g->selected, g->mode);
 			const std::wstring head = std::wstring(duel ? L"Image in Duels: " : L"Image in Normal modes: ") +
-									  (has ? W(g->skins.image(g->selected, g->mode)) : L"game default");
+									  (has ? (hud::SpriteSkins::isFrame(g->skins.image(g->selected, g->mode)) ? L"atlas " + W(g->skins.image(g->selected, g->mode).substr(1)) : W(g->skins.image(g->selected, g->mode))) : L"game default");
 			drawText(gr, head, gp::RectF(p.X + 12, iy, p.Width - 24, 18), g->fontSmall.get(), has ? C(90, 200, 130) : C(150, 160, 180));
 			drawText(gr, duel ? L"Only Duels / Arcade use it; the normal modes keep theirs." : L"Only the normal modes use it; Duels keep theirs.",
 					 gp::RectF(p.X + 12, iy + 18, p.Width - 24, 18), g->fontTag.get(), C(130, 140, 160));
-			drawButton(gr, BTN_SKIN_PICK, L"Replace image...", true, false);
-			drawButton(gr, BTN_SKIN_RESET, L"Use game image", has, false);
+			drawButton(gr, BTN_SKIN_PICK, L"Image file...", true, false);
+			drawButton(gr, BTN_SKIN_FRAME, L"Atlas frame...", g->atlasesOk, false);
+			drawButton(gr, BTN_SKIN_RESET, L"Game image", has, false);
 		}
 		else
 			drawText(gr, L"Image can not be replaced: the game swaps this sprite while playing.", gp::RectF(p.X + 12, iy, p.Width - 24, 32), g->fontTag.get(), C(130, 140, 160));
@@ -1896,9 +2067,11 @@ int buttonAt(POINT p)
 {
 	for (int b = 0; b < BTN_COUNT; ++b)
 	{
-		if ((b == BTN_RESET || b == BTN_FOLLOW || b == BTN_SKIN_PICK || b == BTN_SKIN_RESET) && g->selected < 0)
+		if ((b == BTN_RESET || b == BTN_FOLLOW || b == BTN_SKIN_PICK || b == BTN_SKIN_FRAME || b == BTN_SKIN_RESET) && g->selected < 0)
 			continue;
-		if ((b == BTN_SKIN_PICK || b == BTN_SKIN_RESET) && !hud::Layout::catalog()[g->selected].skinnable)
+		if ((b == BTN_SKIN_PICK || b == BTN_SKIN_FRAME || b == BTN_SKIN_RESET) && !g->layout.def(g->selected).skinnable)
+			continue;
+		if ((b >= BTN_SPR_FLIPX && b <= BTN_SPR_FRAME) && (g->selected < 0 || !g->layout.isCustom(g->selected)))
 			continue;
 		if (inRect(buttonRect(b), p))
 			return b;
@@ -1972,13 +2145,16 @@ void setMode(hud::Mode m)
 	if (g->mode == m)
 		return;
 	g->mode = m;
-	if (g->selected >= 0 && !g->layout.exists(g->selected, m))
+	if (g->selected >= 0 && !g->layout.exists(g->selected, m) && !g->layout.isCustom(g->selected))
 		g->selected = -1;
 	g->listScroll = 0;
 	syncEdits();
 	syncPreviewEdits();
 	redraw();
 }
+
+bool confirmClose();
+void (*gBackToMenu)() = nullptr;
 
 void showConfigMenu()
 {
@@ -2047,6 +2223,8 @@ void showConfigMenu()
 	AppendMenuW(m, MF_STRING, ID_RESET_ALL, L"Reset every element of this layout to its default");
 	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
 	AppendMenuW(m, MF_STRING, ID_OPEN_FILE, L"Open another HudLayer.cpp...");
+	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+	AppendMenuW(m, MF_STRING, ID_MAIN_MENU, L"Back to main menu");
 
 	CheckMenuRadioItem(m, ID_PLATFORM, ID_PLATFORM + 1, ID_PLATFORM + (int)g->platform, MF_BYCOMMAND);
 	CheckMenuRadioItem(m, ID_MODE, ID_MODE + 1, ID_MODE + (int)g->mode, MF_BYCOMMAND);
@@ -2114,6 +2292,11 @@ void showConfigMenu()
 	}
 	else if (cmd == ID_OPEN_FILE)
 		openFileDialog();
+	else if (cmd == ID_MAIN_MENU)
+	{
+		if (gBackToMenu && confirmClose())
+			gBackToMenu();
+	}
 	redraw();
 }
 
@@ -2178,14 +2361,207 @@ bool skinRelPathFor(const fs::path &file, std::string &rel, bool &needsCopy)
 	return false;
 }
 
-void pickSkinImage()
+// ---- Atlas frame picker: a small modal window with a filter box, the list of frames and a preview ----
+struct FramePicker
 {
-	if (g->selected < 0 || !hud::Layout::catalog()[g->selected].skinnable)
-		return;
+	std::vector<const hud::Frame *> all, shown;
+	HWND edit = nullptr, list = nullptr;
+	std::string result;
+	bool ok = false, done = false;
+};
+
+constexpr int kPickEdit = 101, kPickList = 102;
+const RECT kPickPreview = { 340, 12, 628, 424 };
+
+std::wstring lowerW(std::wstring t)
+{
+	for (wchar_t &c : t)
+		c = (wchar_t)towlower(c);
+	return t;
+}
+
+void pickerFill(FramePicker &ps)
+{
+	wchar_t buf[200] = L"";
+	GetWindowTextW(ps.edit, buf, 200);
+	std::vector<std::wstring> terms; // every word must appear in "atlas | frame name"
+	{
+		std::wstring cur;
+		for (wchar_t c : lowerW(buf))
+		{
+			if (c == L' ')
+			{
+				if (!cur.empty())
+					terms.push_back(cur);
+				cur.clear();
+			}
+			else
+				cur += c;
+		}
+		if (!cur.empty())
+			terms.push_back(cur);
+	}
+
+	SendMessageW(ps.list, WM_SETREDRAW, FALSE, 0);
+	SendMessageW(ps.list, LB_RESETCONTENT, 0, 0);
+	ps.shown.clear();
+	for (const hud::Frame *f : ps.all)
+	{
+		const std::wstring text = W(g->atlases.atlasName(f->atlas)) + L"  |  " + W(f->name);
+		const std::wstring hay = lowerW(text);
+		bool all = true;
+		for (const std::wstring &t : terms)
+			all = all && hay.find(t) != std::wstring::npos;
+		if (!all)
+			continue;
+		ps.shown.push_back(f);
+		SendMessageW(ps.list, LB_ADDSTRING, 0, (LPARAM)text.c_str());
+	}
+	if (!ps.shown.empty())
+		SendMessageW(ps.list, LB_SETCURSEL, 0, 0);
+	SendMessageW(ps.list, WM_SETREDRAW, TRUE, 0);
+	InvalidateRect(ps.list, nullptr, TRUE);
+	InvalidateRect(GetParent(ps.list), &kPickPreview, FALSE);
+}
+
+LRESULT CALLBACK pickerProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+	FramePicker *ps = (FramePicker *)GetWindowLongPtrW(h, GWLP_USERDATA);
+	switch (m)
+	{
+	case WM_CREATE:
+	{
+		ps = (FramePicker *)((CREATESTRUCTW *)l)->lpCreateParams;
+		SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)ps);
+		const HINSTANCE inst = GetModuleHandleW(nullptr);
+		const HFONT font = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+		ps->edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 12, 12, 316, 24, h, (HMENU)(INT_PTR)kPickEdit, inst, nullptr);
+		ps->list = CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, 12, 44, 316, 380, h, (HMENU)(INT_PTR)kPickList, inst, nullptr);
+		HWND okB = CreateWindowExW(0, L"BUTTON", L"Use this sprite", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 410, 436, 120, 28, h, (HMENU)(INT_PTR)IDOK, inst, nullptr);
+		HWND cancelB = CreateWindowExW(0, L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 538, 436, 90, 28, h, (HMENU)(INT_PTR)IDCANCEL, inst, nullptr);
+		for (HWND c : { ps->edit, ps->list, okB, cancelB })
+			SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
+		return 0;
+	}
+	case WM_COMMAND:
+	{
+		const int id = LOWORD(w), code = HIWORD(w);
+		if (id == kPickEdit && code == EN_CHANGE)
+			pickerFill(*ps);
+		else if (id == kPickList && code == LBN_SELCHANGE)
+			InvalidateRect(h, &kPickPreview, FALSE);
+		else if (id == IDCANCEL)
+			ps->done = true;
+		else if (id == IDOK || (id == kPickList && code == LBN_DBLCLK))
+		{
+			const int sel = (int)SendMessageW(ps->list, LB_GETCURSEL, 0, 0);
+			if (sel >= 0 && sel < (int)ps->shown.size())
+			{
+				ps->result = ps->shown[sel]->name;
+				ps->ok = true;
+				ps->done = true;
+			}
+		}
+		return 0;
+	}
+	case WM_PAINT:
+	{
+		PAINTSTRUCT pst;
+		HDC hdc = BeginPaint(h, &pst);
+		{
+			gp::Graphics gr(hdc);
+			gp::SolidBrush bg(C(30, 34, 44));
+			gr.FillRectangle(&bg, (float)kPickPreview.left, (float)kPickPreview.top, (float)(kPickPreview.right - kPickPreview.left), (float)(kPickPreview.bottom - kPickPreview.top));
+			const int sel = ps ? (int)SendMessageW(ps->list, LB_GETCURSEL, 0, 0) : -1;
+			if (ps && sel >= 0 && sel < (int)ps->shown.size())
+			{
+				const hud::Frame &f = *ps->shown[sel];
+				float sc = std::min(272.0f / std::max(1.0f, f.srcW), 350.0f / std::max(1.0f, f.srcH));
+				sc = std::min(sc, 4.0f);
+				const float x0 = kPickPreview.left + (288.0f - f.srcW * sc) / 2, y0 = kPickPreview.top + 8.0f + (350.0f - f.srcH * sc) / 2;
+				drawFrame(gr, f, x0, y0, sc, false, 1.0f);
+				wchar_t t[240];
+				std::swprintf(t, 240, L"%ls   %.0f x %.0f", W(f.name).c_str(), f.srcW, f.srcH);
+				drawText(gr, t, gp::RectF((float)kPickPreview.left + 8, (float)kPickPreview.bottom - 44, 272, 38), g->fontSmall.get(), C(170, 180, 200));
+			}
+		}
+		EndPaint(h, &pst);
+		return 0;
+	}
+	case WM_CLOSE:
+		if (ps)
+			ps->done = true;
+		return 0;
+	}
+	return DefWindowProcW(h, m, w, l);
+}
+
+// Lets the user pick a frame of the plists the game loads (UI.plist first).
+bool pickFrame(std::string &name)
+{
+	if (!g->atlasesOk)
+	{
+		MessageBoxW(g->hwnd, L"No sprite atlases are loaded. Use Layout menu > Open HudLayer.cpp first.", L"DebugTool", MB_OK | MB_ICONINFORMATION);
+		return false;
+	}
+	const HINSTANCE inst = GetModuleHandleW(nullptr);
+	static bool registered = false;
+	if (!registered)
+	{
+		WNDCLASSEXW wc = {};
+		wc.cbSize = sizeof(wc);
+		wc.style = CS_HREDRAW | CS_VREDRAW;
+		wc.lpfnWndProc = pickerProc;
+		wc.hInstance = inst;
+		wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+		wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+		wc.lpszClassName = L"DebugToolFramePicker";
+		RegisterClassExW(&wc);
+		registered = true;
+	}
+
+	FramePicker ps;
+	for (const hud::Frame *f : g->atlases.allFrames())
+		if (hud::validFrameName(f->name))
+			ps.all.push_back(f);
+
+	const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
+	RECT rc = { 0, 0, 640, 476 };
+	AdjustWindowRectEx(&rc, style, FALSE, WS_EX_DLGMODALFRAME);
+	RECT pr;
+	GetWindowRect(g->hwnd, &pr);
+	const int w = rc.right - rc.left, h = rc.bottom - rc.top;
+	HWND dlg = CreateWindowExW(WS_EX_DLGMODALFRAME, L"DebugToolFramePicker", L"Pick a sprite from the game's atlases (type to filter)", style,
+							   pr.left + ((pr.right - pr.left) - w) / 2, pr.top + ((pr.bottom - pr.top) - h) / 2, w, h, g->hwnd, nullptr, inst, &ps);
+	if (!dlg)
+		return false;
+	pickerFill(ps);
+	EnableWindow(g->hwnd, FALSE);
+	ShowWindow(dlg, SW_SHOW);
+	SetFocus(ps.edit);
+	MSG msg;
+	while (!ps.done && GetMessageW(&msg, nullptr, 0, 0) > 0)
+		if (!IsDialogMessageW(dlg, &msg))
+		{
+			TranslateMessage(&msg);
+			DispatchMessageW(&msg);
+		}
+	EnableWindow(g->hwnd, TRUE);
+	DestroyWindow(dlg);
+	SetForegroundWindow(g->hwnd);
+	if (!ps.ok)
+		return false;
+	name = ps.result;
+	return true;
+}
+
+// Asks for an image file and registers it: relative path under Resources, plus the pending copy.
+bool pickImage(std::string &rel)
+{
 	if (g->resDir.empty())
 	{
 		MessageBoxW(g->hwnd, L"The game's Resources folder is not known yet. Use Layout menu > Open HudLayer.cpp first.", L"DebugTool", MB_OK | MB_ICONINFORMATION);
-		return;
+		return false;
 	}
 
 	wchar_t buf[MAX_PATH * 2] = L"";
@@ -2197,10 +2573,10 @@ void pickSkinImage()
 	ofn.lpstrFile = buf;
 	ofn.nMaxFile = MAX_PATH * 2;
 	ofn.lpstrInitialDir = startDir.c_str();
-	ofn.lpstrTitle = L"Select the replacement image";
+	ofn.lpstrTitle = L"Select the image";
 	ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
 	if (!GetOpenFileNameW(&ofn))
-		return;
+		return false;
 
 	const fs::path file = buf;
 	{
@@ -2208,27 +2584,146 @@ void pickSkinImage()
 		if (probe.GetLastStatus() != gp::Ok || probe.GetWidth() == 0 || probe.GetHeight() == 0)
 		{
 			MessageBoxW(g->hwnd, L"That file is not an image the game can use.", L"DebugTool", MB_OK | MB_ICONERROR);
-			return;
+			return false;
 		}
 	}
 
-	std::string rel;
 	bool needsCopy = false;
 	if (!skinRelPathFor(file, rel, needsCopy))
 	{
 		MessageBoxW(g->hwnd, L"Could not find a free file name for that image in Resources/HudSkins.", L"DebugTool", MB_OK | MB_ICONERROR);
-		return;
+		return false;
 	}
 	if (needsCopy)
 		g->skinSources[rel] = file;
 	g->skinBmp.erase(rel);
+	return true;
+}
+
+void pickSkinImage()
+{
+	if (g->selected < 0 || !g->layout.def(g->selected).skinnable)
+		return;
+	std::string rel;
+	if (!pickImage(rel))
+		return;
 	if (!g->skins.set(g->selected, g->mode, rel))
 	{
 		MessageBoxW(g->hwnd, L"This sprite has no image in the current game mode.", L"DebugTool", MB_OK | MB_ICONINFORMATION);
 		return;
 	}
 	setStatus(L"Image set for " + std::wstring(g->mode == hud::Mode::Duel ? L"Duels" : L"the normal modes") + L": " + W(rel) +
-			  L". Ctrl+S writes it into HudLayer.cpp" + (needsCopy ? L" and copies the file into Resources." : L"."));
+			  L". Ctrl+S writes it into HudLayer.cpp (a file from outside Resources is copied in).");
+}
+
+// Replace image > Atlas frame: the sprite shows a frame of a plist the game loads, in the current game mode.
+void pickSkinFrame()
+{
+	if (g->selected < 0 || !g->layout.def(g->selected).skinnable)
+		return;
+	std::string frame;
+	if (!pickFrame(frame))
+		return;
+	if (!g->skins.set(g->selected, g->mode, "@" + frame))
+	{
+		MessageBoxW(g->hwnd, L"This sprite has no image in the current game mode.", L"DebugTool", MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+	setStatus(L"Image set for " + std::wstring(g->mode == hud::Mode::Duel ? L"Duels" : L"the normal modes") + L": atlas frame " + W(frame) +
+			  L". Ctrl+S writes it into HudLayer.cpp; the game must have loaded that plist.");
+}
+
+// Top bar: a new custom sprite, placed in the middle of the screen, shown in both game modes.
+void addSprite()
+{
+	std::string rel;
+	if (!pickImage(rel))
+		return;
+	hud::CustomSprite c;
+	c.name = fs::path(rel).stem().string();
+	c.image = rel;
+	hud::Place pl;
+	pl.anchor = hud::Anchor::MiddleCenter;
+	pushUndo();
+	const int e = g->layout.addCustom(c, pl, 5000);
+	select(e);
+	setStatus(L"Added " + W(c.name) + L". Drag it, or use the boxes in the side panel. Ctrl+S writes it into HudLayer.cpp.");
+}
+
+// Top bar: a new custom sprite from a frame of a plist the game loads.
+void addSpriteFrame()
+{
+	std::string frame;
+	if (!pickFrame(frame))
+		return;
+	hud::CustomSprite c;
+	c.name = hud::SpriteSkins::sanitizeFileName(fs::path(frame).stem().string());
+	c.image = frame;
+	c.atlasFrame = true;
+	hud::Place pl;
+	pl.anchor = hud::Anchor::MiddleCenter;
+	pushUndo();
+	const int e = g->layout.addCustom(c, pl, 5000);
+	select(e);
+	setStatus(L"Added " + W(frame) + L" from the game's atlases. Ctrl+S writes it into HudLayer.cpp; the game must have loaded that plist.");
+}
+
+void replaceSpriteFrame()
+{
+	if (g->selected < 0 || !g->layout.isCustom(g->selected))
+		return;
+	std::string frame;
+	if (!pickFrame(frame))
+		return;
+	pushUndo();
+	hud::CustomSprite c = g->layout.custom(g->selected);
+	c.image = frame;
+	c.atlasFrame = true;
+	g->layout.setCustom(g->selected, c);
+	setStatus(L"Sprite changed to the atlas frame " + W(frame) + L".");
+}
+
+void replaceSpriteImage()
+{
+	if (g->selected < 0 || !g->layout.isCustom(g->selected))
+		return;
+	std::string rel;
+	if (!pickImage(rel))
+		return;
+	pushUndo();
+	hud::CustomSprite c = g->layout.custom(g->selected);
+	c.image = rel;
+	c.atlasFrame = false;
+	g->layout.setCustom(g->selected, c);
+	setStatus(L"Image changed to " + W(rel) + L".");
+}
+
+void deleteSprite()
+{
+	if (g->selected < 0 || !g->layout.isCustom(g->selected))
+		return;
+	pushUndo();
+	g->layout.removeCustom(g->selected);
+	g->hover = -1;
+	select(-1);
+	setStatus(L"Sprite deleted. Ctrl+S writes the change into HudLayer.cpp (Undo brings it back).");
+}
+
+// Toggles of the selected custom sprite: 0 flip X, 1 flip Y, 2 shown in Normal, 3 shown in Duels.
+void toggleSprite(int what)
+{
+	if (g->selected < 0 || !g->layout.isCustom(g->selected))
+		return;
+	pushUndo();
+	hud::CustomSprite c = g->layout.custom(g->selected);
+	switch (what)
+	{
+	case 0: c.flipX = !c.flipX; break;
+	case 1: c.flipY = !c.flipY; break;
+	case 2: c.inNormal = !c.inNormal; break;
+	default: c.inDuel = !c.inDuel; break;
+	}
+	g->layout.setCustom(g->selected, c);
 }
 
 void onButton(int b)
@@ -2257,6 +2752,16 @@ void onButton(int b)
 		}
 		break;
 	case BTN_SKIN_PICK: pickSkinImage(); break;
+	case BTN_SKIN_FRAME: pickSkinFrame(); break;
+	case BTN_ADD_SPRITE: addSprite(); break;
+	case BTN_ADD_FRAME: addSpriteFrame(); break;
+	case BTN_SPR_FRAME: replaceSpriteFrame(); break;
+	case BTN_SPR_FLIPX: toggleSprite(0); break;
+	case BTN_SPR_FLIPY: toggleSprite(1); break;
+	case BTN_SPR_NORMAL: toggleSprite(2); break;
+	case BTN_SPR_DUEL: toggleSprite(3); break;
+	case BTN_SPR_IMAGE: replaceSpriteImage(); break;
+	case BTN_SPR_DELETE: deleteSprite(); break;
 	case BTN_SKIN_RESET:
 		if (g->selected >= 0 && g->skins.has(g->selected, g->mode))
 		{
@@ -2435,6 +2940,13 @@ bool onKeyDown(WPARAM key)
 	{
 	case VK_F5: reloadLayout(); return true;
 	case VK_ESCAPE: select(-1); return true;
+	case VK_DELETE:
+		if (g->selected >= 0 && g->layout.isCustom(g->selected))
+		{
+			deleteSprite();
+			return true;
+		}
+		break;
 	case VK_TAB: cycleSelection(shift ? -1 : 1); return true;
 	case VK_LEFT: nudge(-step, 0); return true;
 	case VK_RIGHT: nudge(step, 0); return true;
@@ -2520,10 +3032,19 @@ bool init(HWND hwnd, const fs::path &startPath)
 	return true;
 }
 
+void setBackToMenuHandler(void (*handler)()) { gBackToMenu = handler; }
+
 void shutdown()
 {
 	if (!g)
 		return;
+	// the number boxes are children of the main window, which lives on (the main menu)
+	for (HWND h : { g->edX, g->edY, g->edScale, g->edZ, g->edRot, g->edAlpha })
+		if (h && IsWindow(h))
+			DestroyWindow(h);
+	for (HWND h : g->edPrev)
+		if (h && IsWindow(h))
+			DestroyWindow(h);
 	resetCaches();
 	g->fontSmall.reset();
 	g->fontNormal.reset();

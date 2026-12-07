@@ -96,11 +96,41 @@ struct ElemDef
 	bool inDuel = true;   // exists in the Duels / Arcade arena
 	bool canScale = true; // the game applies the scale value to this element
 	bool skinnable = false; // its image can be replaced per game mode (see SpriteSkins.h)
+	bool atlasFrame = false; // custom sprites: `frame` is a frame of a plist the game loads, not an image file
+	bool custom = false;    // a sprite added in the editor (CustomSprite), not part of the built-in catalog
+	float rotation = 0;     // custom sprites: degrees, clockwise
+	bool flipY = false;     // custom sprites
 
 	// Built-in defaults: identical to the layout that used to be hard coded in HudLayer.cpp.
 	std::array<std::optional<Place>, 2> defNormal; // [platform]
 	std::array<std::optional<Place>, 2> defDuel;   // [platform] (override of, or only layout in, duel mode)
 };
+
+// A UI sprite added in the editor: a plain image placed on the HUD (never a button). Its placement
+// (anchor, x, y, scale) is stored per platform in the Layout like the built-in elements, its z order too;
+// the mode only decides whether it is shown. Written to the HUDSPRITES block of HudLayer.cpp.
+struct CustomSprite
+{
+	std::string id;    // "Custom1": unique, used in the generated code comments
+	std::string name;  // letters, digits, '_' and '-': shown in the editor
+	std::string image; // an image file relative to the Resources folder ('/' separated), or the name of an atlas frame
+	bool atlasFrame = false; // image is the name of a frame of a plist the game loads (UI.plist, ...)
+	bool inNormal = true;
+	bool inDuel = true;
+	bool flipX = false;
+	bool flipY = false;
+	float rotation = 0;  // degrees, clockwise (like Node::setRotation)
+	float opacity = 100; // percent
+
+	bool operator==(const CustomSprite &o) const
+	{
+		return id == o.id && name == o.name && image == o.image && atlasFrame == o.atlasFrame && inNormal == o.inNormal && inDuel == o.inDuel &&
+			   flipX == o.flipX && flipY == o.flipY && rotation == o.rotation && opacity == o.opacity;
+	}
+};
+
+// An atlas frame name the generated code can carry (printable ASCII, no spaces, quotes or backslashes).
+bool validFrameName(const std::string &name);
 
 class Layout
 {
@@ -113,7 +143,27 @@ public:
 
 	Layout(); // built-in defaults
 
-	int count() const { return (int)cells_.size(); }
+	int count() const { return (int)cells_.size(); } // catalog elements, then the custom sprites
+
+	// --- custom sprites (elements catalogCount() ... count() - 1) ---
+	static int catalogCount();
+	bool isCustom(int elem) const { return elem >= catalogCount(); }
+	// Definition of any element: the catalog entry, or the one built from the custom sprite.
+	const ElemDef &def(int elem) const;
+	const CustomSprite &custom(int elem) const { return custom_[elem - catalogCount()]; }
+	// Adds a sprite (id is assigned here); returns its element index.
+	int addCustom(CustomSprite c, const Place &place, int z);
+	void setCustom(int elem, const CustomSprite &c);
+	void removeCustom(int elem);
+
+	static const char *kCustomBegin; // "// HUDSPRITES:BEGIN"
+	static const char *kCustomEnd;   // "// HUDSPRITES:END"
+	std::string generateCustom(const std::string &eol) const;
+	// Reads the custom sprites out of the text of HudLayer.cpp and appends them (call on a fresh Layout,
+	// after parse()). False when the markers are missing.
+	bool parseCustom(const std::string &fileText, std::vector<std::string> &warnings);
+	static bool replaceCustomBlock(std::string &fileText, const std::string &block);
+	static bool hasCustomBlock(const std::string &fileText);
 	bool exists(int elem, Mode m) const;
 
 	// Effective placement: the duel override when there is one, otherwise the normal one.
@@ -132,7 +182,7 @@ public:
 	// Drop the duel override so the element follows its normal placement again.
 	void clearOverride(int elem, Platform p);
 
-	bool operator==(const Layout &o) const { return cells_ == o.cells_ && z_ == o.z_; }
+	bool operator==(const Layout &o) const { return cells_ == o.cells_ && z_ == o.z_ && custom_ == o.custom_; }
 	bool operator!=(const Layout &o) const { return !(*this == o); }
 
 	// The complete block, from the BEGIN marker line to the END marker line (no trailing newline).
@@ -150,6 +200,9 @@ private:
 	using Cell = std::array<std::optional<Place>, 2>; // [mode]
 	std::vector<std::array<Cell, 2>> cells_;          // [elem][platform][mode]
 	std::vector<int> z_;                              // [elem]
+	std::vector<CustomSprite> custom_;
+	std::vector<ElemDef> customDefs_; // built from custom_ (def())
+	void rebuildDef(int customIndex);
 };
 
 std::string formatFloat(float v); // "-106.0f", "98.5f"

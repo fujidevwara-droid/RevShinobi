@@ -1,7 +1,7 @@
 // DebugTool.exe - Debug-only companion tool for TsukiNoMe.
 // The window has the same client (pixel) size as NarutoSenki.exe, read from
-// projects/NarutoSenki/lua/window.lua, and hosts the HUD layout editor (Editor.cpp).
-// Optional command line argument: path to HudLayer.cpp (or to the repository folder).
+// projects/NarutoSenki/lua/window.lua, and starts with a main menu (MainMenu.cpp) that opens the editors, so far the HUD layout editor (Editor.cpp).
+// Optional command line argument: path to HudLayer.cpp (or to the repository folder); it skips the menu.
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -9,11 +9,40 @@
 #include <fstream>
 
 #include "Editor.h"
+#include "MainMenu.h"
+#include "SelectEditor.h"
 
 namespace
 {
 	const wchar_t kClassName[] = L"TsukiNoMeDebugTool";
-	const wchar_t kTitle[]     = L"DebugTool - HUD editor";
+	const wchar_t kTitle[]     = L"DebugTool";
+	const wchar_t kTitleHud[]  = L"DebugTool - HUD editor";
+	const wchar_t kTitleSelect[] = L"DebugTool - Select screen editor";
+	const UINT kMsgBackToMenu  = WM_APP + 1; // posted by the editor's "Back to main menu"
+
+	bool g_inEditor = false;
+	bool g_isSelect = false; // which editor is open: the Select screen editor, or the HUD editor
+	std::wstring g_arg;
+
+	void startHudEditor(HWND hWnd)
+	{
+		g_inEditor = true;
+		g_isSelect = false;
+		SetWindowTextW(hWnd, kTitleHud);
+		editor::init(hWnd, g_arg);
+		editor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
+		InvalidateRect(hWnd, nullptr, FALSE);
+	}
+
+	void startSelectEditor(HWND hWnd)
+	{
+		g_inEditor = true;
+		g_isSelect = true;
+		SetWindowTextW(hWnd, kTitleSelect);
+		selecteditor::init(hWnd, g_arg);
+		selecteditor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
+		InvalidateRect(hWnd, nullptr, FALSE);
+	}
 
 	// Same defaults as AppDelegate.cpp
 	const int kDefaultWidth  = 1280;
@@ -90,12 +119,40 @@ namespace
 	LRESULT CALLBACK wndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 	{
 		LRESULT handled = 0;
-		if (editor::handleMessage(hWnd, msg, wParam, lParam, handled))
-			return handled;
+		if (g_inEditor)
+		{
+			if (msg == kMsgBackToMenu)
+			{
+				if (g_isSelect)
+					selecteditor::shutdown();
+				else
+					editor::shutdown();
+				g_inEditor = false;
+				SetWindowTextW(hWnd, kTitle);
+				InvalidateRect(hWnd, nullptr, FALSE);
+				return 0;
+			}
+			const bool used = g_isSelect ? selecteditor::handleMessage(hWnd, msg, wParam, lParam, handled)
+										 : editor::handleMessage(hWnd, msg, wParam, lParam, handled);
+			if (used)
+				return handled;
+		}
+		else
+		{
+			mainmenu::Choice chosen = mainmenu::Choice::None;
+			const bool used = mainmenu::handleMessage(hWnd, msg, wParam, lParam, handled, chosen);
+			if (chosen == mainmenu::Choice::Hud)
+				startHudEditor(hWnd);
+			else if (chosen == mainmenu::Choice::Select)
+				startSelectEditor(hWnd);
+			if (used)
+				return handled;
+		}
 
 		switch (msg)
 		{
 		case WM_DESTROY:
+			mainmenu::shutdown();
 			PostQuitMessage(0);
 			return 0;
 		}
@@ -140,7 +197,11 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmd
 	std::wstring arg = lpCmdLine ? lpCmdLine : L"";
 	if (arg.size() >= 2 && arg.front() == L'"' && arg.back() == L'"')
 		arg = arg.substr(1, arg.size() - 2);
-	editor::init(hWnd, arg);
+	g_arg = arg;
+	mainmenu::init(hWnd);
+	// A path on the command line is the old way to open the HUD editor on a file: skip the menu then.
+	if (!arg.empty())
+		startHudEditor(hWnd);
 
 	ShowWindow(hWnd, nCmdShow);
 	UpdateWindow(hWnd);

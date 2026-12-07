@@ -60,13 +60,14 @@ other only; as a group they sit at z 0, below the rest. The panel says so for th
 
 ## Sprite images (replace per game mode)
 
-Select a sprite and use **Replace image...** in the side panel (under the position boxes) to show your own image
-(png / jpg / bmp / gif) instead of the game's atlas frame; **Use game image** goes back. The setting belongs to the
+Select a sprite and use **Image file...** in the side panel (under the position boxes) to show your own image
+(png / jpg / bmp / gif) instead of the game's atlas frame, or **Atlas frame...** to show a frame of any plist the game
+loads (same picker as Add from atlas...); **Game image** goes back. The setting belongs to the
 game mode the editor is showing (Layout menu: Normal / Duels): replacing a sprite in Duels never changes it in the
 normal modes, and the other way round. A green dot in the element list marks a replaced sprite in the current mode.
 
 Ctrl+S writes the choice into the `HUDSKINS:BEGIN` ... `HUDSKINS:END` block of `HudLayer.cpp`: a generated function
-`skinImage()` with one `case` per replaced sprite (Normal and Duel separately), and nothing else is added to the
+`skinImage()` with one `case` per replaced sprite (Normal and Duel separately; an atlas frame is written as `"@frame_name.png"`), and nothing else is added to the
 `HudLayer` class. An image picked from outside the game's `Resources` folder is copied to `Resources/HudSkins/` on
 save (an image already inside `Resources` is used where it is). Without a replacement the game keeps its own image.
 
@@ -76,3 +77,68 @@ only takes one texture. Only sprites the game creates once can be replaced: the 
 frame, kill / death icons, attack and item buttons and the enemy status bar parts. Avatars, skill and bench icons and
 gear slots are swapped while playing, so they are not offered. Files: `SpriteSkins.*` (model and code generator, no
 Windows code).
+
+## Custom sprites (Add sprite...)
+
+**Add image...** in the top bar adds a plain image (never a button) to the HUD: pick a png / jpg / bmp / gif and it
+appears in the middle of the screen under "Custom sprites" in the element list. **Add from atlas...** does the same
+with a frame of a plist the game loads (UI.plist first, then the others): a filter box, the frame list and a preview.
+In the side panel **Image file...** and **Atlas frame...** switch the selected sprite between the two sources. Drag it or use the side panel:
+X / Y / Scale / Z and the anchor like any element, plus **Rotation** (degrees), **Opacity %**, **Flip X / Flip Y**,
+**Normal / Duels** (the game modes it is shown in) and **Delete** (also the Delete key).
+Position is stored per platform (Desktop / Mobile); the mode only decides whether the sprite is shown.
+
+Ctrl+S writes them into the `HUDSPRITES:BEGIN` ... `HUDSPRITES:END` block of `HudLayer.cpp`: a generated
+`addCustomSprites()` function with one `addCustomSprite(...)` statement per sprite (inside `if (duel)` /
+`if (mobile)` where they differ; an atlas frame is created with its frame name and skipped if the game has not loaded that plist), called once at the end of `initHeroInterface()`. Images from outside `Resources`
+are copied to `Resources/HudSkins/` on save. "Reset all" leaves custom sprites alone. Files: `CustomSprites.cpp`
+(model members and code generator, no Windows code).
+
+## Main menu
+
+DebugTool.exe now starts with a main menu: **HUD editor** opens the editor described above; **Select screen editor**
+opens the editor described below. In the HUD editor the Layout menu has **Back to main menu** (it asks
+about unsaved changes first). Starting `DebugTool.exe` with a path to `HudLayer.cpp` on the command line skips the menu
+and opens the HUD editor directly, as before. Files: `MainMenu.*`.
+
+## Select screen editor
+
+Preview of the character select screen (`SelectLayer.lua`) at design height 320 (aspect button: 4:3 ... 21:9), with the
+hero buttons of the page chosen in the top bar. Everything is kept separately for the game modes **Normal**, **Duels**
+(Duels / Arcade) and **1 vs 1** (buttons at the top).
+
+**Select and move:** click a part in the preview (yellow outline), drag it; arrow keys move it by 1 (Shift: 10).
+Dragging the hero buttons changes the grid offsets. **Previous / Next** step through every part (also the ones that
+cover the whole screen or are hidden behind others).
+
+**Tab "Parts / sprites"** (per mode): Offset X / Y and **Z order** (the number is the real z order; the original one is
+shown), **Image file...** / **Atlas frame...** (a frame of any plist the game loads, with filter and preview) to replace
+the image, **Original** to undo all edits of that part in the mode. Parts: background, gold bars, clouds, menu bars,
+title, page buttons, ranking / start / skill / skin-switch buttons, team slots (moves as one layer) and the team
+background. The hero picture / name and the 1P marker are recreated by the game while playing, so they are not offered.
+
+**Add image... / Add from atlas...** (top bar) add a plain sprite: anchor (the corner or edge x / y are measured from),
+X, Y, scale, Z order, flip X / Y and the game modes it is shown in (Normal / Duels / 1 vs 1); Delete sprite (or the Delete key).
+Its position is shared by the modes, the mode buttons only decide where it is shown.
+
+**Tab "Grid"** (per mode):
+
+- **Columns (n)** and **Rows per page (x)**: `Column = idx % n`, `Row = idx / n`, `Page = idx / (n * x)`
+- **Padding X** (27 by default) and **Padding Y** (72): the distance between columns and rows
+- **Group size** (4) and **Group padding** (10): a gap of that size opens before every group-size-th column
+- **Offset X** (-36, from the middle of the screen) and **Offset Y** (-112, from the top)
+
+Enter applies a box, Up / Down step it (Shift: x10), Tab moves on. Ctrl+S (or Save) writes `SelectLayer.lua`
+(`SelectLayer.lua.bak` keeps the previous file; images from outside `Resources` are copied to `Resources/HudSkins/`).
+Two generated blocks, both plain Lua, both reproduce the original screen exactly while nothing is edited:
+
+- `SELECTGRID:BEGIN` ... `SELECTGRID:END` inside `SelectLayer:init()`: the eight grid values as local assignments in an
+  `if self.isArenaMode ... elseif self.is1v1Mode ... else ... end`; the hero loop uses them.
+- `SELECTEDIT:BEGIN` ... `SELECTEDIT:END` between the methods: `SelectLayer:skin(id, default)` (images),
+  `SelectLayer:adjust(id, node, z)` (move and z order) and `SelectLayer:addCustomSprites()`. `init()` calls them where it
+  creates the parts (`display.newSprite(self:skin('gold_left', '#gold_left.png'), ...)`,
+  `self:addChild(gold_left, self:adjust('gold_left', gold_left, 1))`, ...).
+
+The select screen has four page buttons, so more than four pages of heroes are not shown (the panel warns about it).
+Files: `SelectEditor.*` (window), `SelectEdits.*` and `SelectModel.*` (models and Lua generators, no Windows code),
+`Pickers.*` (image file / atlas frame dialogs).

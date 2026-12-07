@@ -38,6 +38,10 @@ public:
 	// Characters that have an avatar, skill icons and a report icon, sorted.
 	std::vector<std::string> characters() const;
 	size_t frameCount() const { return frames_.size(); }
+	// Every frame, atlas by atlas (UI first), then by name.
+	std::vector<const Frame *> allFrames() const;
+	// Name of the plist an atlas came from, e.g. "UI".
+	std::string atlasName(int atlas) const { return images_[atlas].stem().string(); }
 
 private:
 	bool loadPlist(const std::filesystem::path &plist, std::string &error);

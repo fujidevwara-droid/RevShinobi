@@ -28,9 +28,9 @@ public:
 	SpriteSkins();
 
 	// Image of an element in a game mode, relative to the Resources folder, '/' separated.
-	// Empty: the element keeps the game's own image.
-	const std::string &image(int elem, Mode m) const { return img_[elem][(int)m]; }
-	bool has(int elem, Mode m) const { return !img_[elem][(int)m].empty(); }
+	// Empty: the element keeps the game's own image. "@name": a frame of a game atlas, see isFrame().
+	const std::string &image(int elem, Mode m) const { static const std::string none; return elem >= 0 && elem < (int)img_.size() ? img_[elem][(int)m] : none; }
+	bool has(int elem, Mode m) const { return elem >= 0 && elem < (int)img_.size() && !img_[elem][(int)m].empty(); }
 
 	// Only for catalog elements that are skinnable and exist in that mode; returns false otherwise.
 	bool set(int elem, Mode m, const std::string &relPath);
@@ -40,7 +40,7 @@ public:
 	bool operator==(const SpriteSkins &o) const { return img_ == o.img_; }
 	bool operator!=(const SpriteSkins &o) const { return !(*this == o); }
 
-	// Every image path in use, sorted, without duplicates.
+	// Every image file in use (atlas frames are not files), sorted, without duplicates.
 	std::vector<std::string> usedImages() const;
 
 	// The complete block, BEGIN marker line to END marker line (no trailing newline).
@@ -56,6 +56,9 @@ public:
 	static std::string sanitizeFileName(const std::string &name);
 	// A path the generated code can carry: sanitized segments separated by '/', no "..", not absolute.
 	static bool validRelPath(const std::string &path);
+	// An entry that starts with '@' is the name of a frame of a plist the game loads ("@status_bar.png"),
+	// anything else is an image file.
+	static bool isFrame(const std::string &image) { return !image.empty() && image[0] == '@'; }
 
 private:
 	std::vector<std::array<std::string, 2>> img_; // [elem][mode]

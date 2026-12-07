@@ -264,6 +264,17 @@ const Frame *Atlases::find(const std::string &name) const
 	return it == frames_.end() ? nullptr : &it->second;
 }
 
+std::vector<const Frame *> Atlases::allFrames() const
+{
+	std::vector<const Frame *> v;
+	for (const auto &kv : frames_)
+		v.push_back(&kv.second);
+	std::sort(v.begin(), v.end(), [](const Frame *a, const Frame *b) {
+		return a->atlas != b->atlas ? a->atlas < b->atlas : a->name < b->name;
+	});
+	return v;
+}
+
 const Frame *Atlases::findAny(const std::string &alternatives) const
 {
 	size_t start = 0;

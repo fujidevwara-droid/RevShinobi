@@ -57,14 +57,25 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Editor.cpp" />
+    <ClCompile Include="MainMenu.cpp" />
+    <ClCompile Include="SelectEditor.cpp" />
+    <ClCompile Include="SelectEdits.cpp" />
+    <ClCompile Include="Pickers.cpp" />
+    <ClCompile Include="SelectModel.cpp" />
     <ClCompile Include="BarModes.cpp" />
     <ClCompile Include="SpriteSkins.cpp" />
+    <ClCompile Include="CustomSprites.cpp" />
     <ClCompile Include="HudModel.cpp" />
     <ClCompile Include="Assets.cpp" />
     <ClCompile Include="..\..\cocos2dx\support\tinyxml2\tinyxml2.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Editor.h" />
+    <ClInclude Include="MainMenu.h" />
+    <ClInclude Include="SelectEditor.h" />
+    <ClInclude Include="SelectEdits.h" />
+    <ClInclude Include="Pickers.h" />
+    <ClInclude Include="SelectModel.h" />
     <ClInclude Include="BarModes.h" />
     <ClInclude Include="SpriteSkins.h" />
     <ClInclude Include="HudModel.h" />

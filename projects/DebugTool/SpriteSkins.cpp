@@ -45,7 +45,7 @@ bool SpriteSkins::set(int elem, Mode m, const std::string &relPath)
 		return false;
 	if (m == Mode::Normal ? !cat[elem].inNormal : !cat[elem].inDuel)
 		return false;
-	if (!validRelPath(relPath))
+	if (isFrame(relPath) ? !validFrameName(relPath.substr(1)) : !validRelPath(relPath))
 		return false;
 	img_[elem][(int)m] = relPath;
 	return true;
@@ -70,7 +70,7 @@ std::vector<std::string> SpriteSkins::usedImages() const
 	std::set<std::string> s;
 	for (const auto &e : img_)
 		for (const auto &p : e)
-			if (!p.empty())
+			if (!p.empty() && !isFrame(p))
 				s.insert(p);
 	return std::vector<std::string>(s.begin(), s.end());
 }
