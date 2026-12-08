@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "GameOver.h"
 #include "GameLayer.h"
 #include "Core/Hero.hpp"
@@ -5,6 +6,90 @@
 #include "MyUtils/KTools.h"
 #include "MyUtils/UnlockRequirements.hpp"
 #include "Systems/DuelSystem.hpp"
+
+ResultListBox *ResultListBox::create(const Rect &view, float maxScroll)
+{
+	auto box = new ResultListBox();
+	if (box && box->init(view, maxScroll))
+	{
+		box->autorelease();
+		return box;
+	}
+	delete box;
+	return nullptr;
+}
+
+bool ResultListBox::init(const Rect &view, float maxScroll)
+{
+	RETURN_FALSE_IF(!Layer::init());
+
+	_view = view;
+	_maxScroll = maxScroll;
+
+	auto clipper = ClippingNode::create();
+	auto stencil = LayerColor::create(ccc4(255, 255, 255, 255), view.size.width, view.size.height);
+	stencil->setPosition(view.origin);
+	clipper->setStencil(stencil);
+	addChild(clipper, 0);
+
+	content = Node::create();
+	clipper->addChild(content);
+
+	if (_maxScroll > 0)
+	{
+		const float barHeight = view.size.height * view.size.height / (view.size.height + _maxScroll);
+		_bar = LayerColor::create(ccc4(255, 255, 255, 110), 2, barHeight);
+		addChild(_bar, 1);
+		setScroll(0);
+	}
+	return true;
+}
+
+void ResultListBox::onEnter()
+{
+	Layer::onEnter();
+	Director::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, 0, true);
+}
+
+void ResultListBox::onExit()
+{
+	Layer::onExit();
+	Director::sharedDirector()->getTouchDispatcher()->removeDelegate(this);
+}
+
+void ResultListBox::setScroll(float scroll)
+{
+	// no std::min / std::max: <windows.h> defines them as macros
+	_scroll = scroll > _maxScroll ? _maxScroll : scroll;
+	if (_scroll < 0)
+		_scroll = 0;
+	content->setPositionY(_scroll); // dragging up shows the rows below
+	if (_bar)
+	{
+		const float travel = _view.size.height - _bar->getContentSize().height;
+		_bar->setPosition(Vec2(_view.origin.x + _view.size.width - 3,
+							   _view.origin.y + _view.size.height - _bar->getContentSize().height - travel * (_scroll / _maxScroll)));
+	}
+}
+
+bool ResultListBox::ccTouchBegan(Touch *touch, Event *event)
+{
+	if (_maxScroll <= 0 || !_view.containsPoint(convertToNodeSpace(touch->getLocation())))
+		return false; // not ours: the buttons and popups keep getting their touches
+	_lastY = touch->getLocation().y;
+	return true;
+}
+
+void ResultListBox::ccTouchMoved(Touch *touch, Event *event)
+{
+	const float y = touch->getLocation().y;
+	setScroll(_scroll + (y - _lastY));
+	_lastY = y;
+}
+
+void ResultListBox::ccTouchEnded(Touch *touch, Event *event)
+{
+}
 
 GameOver::GameOver()
 {
@@ -163,95 +248,130 @@ void GameOver::listResult()
 		return;
 	}
 
-	int i = 0;
+	// One row per hero, the human's side in the top box and the other side in the bottom box, each in
+	// its own scrolling list (a team can have more than the three rows the art has room for).
+	struct ResultRow
+	{
+		string icon;
+		uint32_t kills = 0;
+		uint32_t deaths = 0;
+		uint32_t flogs = 0;
+		vector<int> gears;
+	};
+	vector<ResultRow> allyRows;
+	vector<ResultRow> enemyRows;
 	uint32_t konohaKill = 0;
 	uint32_t akatsukiKill = 0;
 
-	for (auto hero : getGameLayer()->_CharacterArray)
+	auto addRow = [&](vector<ResultRow> &list, const string &icon, const DuelSystem::Stats &stats, bool konoha)
 	{
-		if (hero->isClone() ||
-			hero->isSummon() ||
-			hero->isKugutsu() ||
-			hero->isGuardian())
-		{
-			continue;
-		}
+		ResultRow row;
+		row.icon = icon;
+		row.kills = stats.kills;
+		row.deaths = stats.deaths;
+		row.flogs = stats.flogs;
+		row.gears = stats.gears;
+		(konoha ? konohaKill : akatsukiKill) += stats.kills;
+		list.push_back(std::move(row));
+	};
 
-		// 4v4
-		if (Cheats >= kMaxCheats)
+	if (isDuelMode())
+	{
+		// The field only holds the heroes still standing, so the rows come from the roster: all three
+		// of each side, the fallen ones included (their numbers were saved when they went down).
+		auto &duel = getGameLayer()->duel();
+		Hero *anchor = duel.activeHero(true); // null when the human's side is out
+		const bool playerKonoha = anchor ? anchor->isKonohaGroup() : currPlayer->isKonohaGroup();
+
+		for (bool playerSide : {true, false})
 		{
-			if (hero->isNotPlayer())
+			for (const auto &entry : duel.roster(playerSide))
+			{
+				if (entry.hero && entry.hero->_isControlled)
+				{
+					entry.hero->_isControlled = false;
+					entry.hero->changeGroup();
+				}
+				addRow(playerSide ? allyRows : enemyRows, entry.key, entry.stats, playerSide == playerKonoha);
+			}
+		}
+	}
+	else
+	{
+		for (auto hero : getGameLayer()->_CharacterArray)
+		{
+			if (hero->isClone() ||
+				hero->isSummon() ||
+				hero->isKugutsu() ||
+				hero->isGuardian())
 			{
 				continue;
 			}
-		}
 
-		if (hero->_isControlled)
-		{
-			hero->_isControlled = false;
-			hero->changeGroup();
-		}
-
-		auto avator_small = Sprite::createWithSpriteFrameName(format("{}_small.png", hero->getName()).c_str());
-		avator_small->setAnchorPoint(Vec2(0, 0));
-
-		uint32_t realKillNum = hero->getKillNum();
-
-		if (hero->isKonohaGroup())
-		{
-			konohaKill += realKillNum;
-		}
-		else
-		{
-			akatsukiKill += realKillNum;
-		}
-
-		auto killNum = CCLabelBMFont::create(to_cstr(realKillNum), Fonts::Default);
-		killNum->setScale(0.3f);
-
-		auto deadNum = CCLabelBMFont::create(to_cstr(hero->_deadNum), Fonts::Default);
-		deadNum->setScale(0.3f);
-
-		auto flogNum = CCLabelBMFont::create(to_cstr(hero->_flogNum), Fonts::Default);
-		flogNum->setScale(0.3f);
-
-		float posX = winSize.width / 2 - result_bg->getContentSize().width / 2 + 2;
-
-		if (hero->isKonohaGroup())
-		{
-			avator_small->setPosition(Vec2(posX, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 152 - (i * 25)));
-			killNum->setPosition(Vec2(posX + 44, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-			deadNum->setPosition(Vec2(posX + 68, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-			flogNum->setPosition(Vec2(posX + 94, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-		}
-		else
-		{
-			avator_small->setPosition(Vec2(posX, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 76 - ((i - 3) * 25)));
-			killNum->setPosition(Vec2(posX + 44, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-			deadNum->setPosition(Vec2(posX + 68, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-			flogNum->setPosition(Vec2(posX + 94, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-		}
-
-		if (hero->getGearArray().size() > 0)
-		{
-			int j = 0;
-			for (auto gear : hero->getGearArray())
+			if (hero->_isControlled)
 			{
-				auto gearIcon = Sprite::createWithSpriteFrameName(format("gear_{:02d}.png", (int)gear).c_str());
+				hero->_isControlled = false;
+				hero->changeGroup();
+			}
+
+			DuelSystem::Stats stats = DuelSystem::statsOf(hero);
+			const bool ally = hero->getGroup() == currPlayer->getGroup();
+			addRow(ally ? allyRows : enemyRows, hero->getName(), stats, hero->isKonohaGroup());
+		}
+
+		// the human always heads their own list
+		auto self = std::find_if(allyRows.begin(), allyRows.end(), [&](const ResultRow &row) { return row.icon == currPlayer->getName(); });
+		if (self != allyRows.end())
+			std::rotate(allyRows.begin(), self, self + 1);
+	}
+
+	const float listX = list_bg->getPositionX();
+	const float listBottom = result_bg->getPositionY() - result_bg->getContentSize().height / 2;
+	const float listWidth = list_bg->getContentSize().width;
+	const int rowsPerBox = 3;
+	const float rowHeight = 25;
+
+	auto buildBox = [&](const vector<ResultRow> &rows, float firstRow, float boxBottom, float boxTop)
+	{
+		const float overflow = rows.size() > (size_t)rowsPerBox ? (rows.size() - rowsPerBox) * rowHeight : 0.0f;
+		auto box = ResultListBox::create(Rect(listX, listBottom + boxBottom, listWidth, boxTop - boxBottom), overflow);
+		addChild(box, 7);
+
+		for (size_t k = 0; k < rows.size(); ++k)
+		{
+			const ResultRow &row = rows[k];
+
+			auto avator_small = Sprite::createWithSpriteFrameName(format("{}_small.png", row.icon).c_str());
+			avator_small->setAnchorPoint(Vec2(0, 0));
+			avator_small->setPosition(Vec2(listX, listBottom + firstRow - k * rowHeight));
+			box->content->addChild(avator_small, 7);
+
+			const float midY = avator_small->getPositionY() + avator_small->getContentSize().height / 2;
+			auto addNumber = [&](uint32_t value, float dx)
+			{
+				auto label = CCLabelBMFont::create(to_cstr(value), Fonts::Default);
+				label->setScale(0.3f);
+				label->setPosition(Vec2(listX + dx, midY));
+				box->content->addChild(label, 7);
+				return label;
+			};
+			addNumber(row.kills, 44);
+			addNumber(row.deaths, 68);
+			auto flogNum = addNumber(row.flogs, 94);
+
+			int j = 0;
+			for (int gear : row.gears)
+			{
+				auto gearIcon = Sprite::createWithSpriteFrameName(format("gear_{:02d}.png", gear).c_str());
 				gearIcon->setPosition(Vec2(flogNum->getPositionX() + 22 + j * 19, flogNum->getPositionY() - 1));
 				gearIcon->setScale(0.5f);
-				addChild(gearIcon, 7);
+				box->content->addChild(gearIcon, 7);
 				j++;
 			}
 		}
-
-		addChild(avator_small, 7);
-		addChild(killNum, 7);
-		addChild(deadNum, 7);
-		addChild(flogNum, 7);
-
-		i++;
-	}
+	};
+	buildBox(allyRows, 152, 101, 177);
+	buildBox(enemyRows, 76, 26, 101);
 
 	if (_totalSecond > 900 && getGameLayer()->_isSurrender)
 	{

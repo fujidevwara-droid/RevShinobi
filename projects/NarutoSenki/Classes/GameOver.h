@@ -4,6 +4,34 @@
 #include "../../../cocos2dx/platform/android/jni/JniHelper.h"
 #endif
 
+// A list of rows clipped to a rectangle. When there are more rows than fit it can be dragged up and down
+// (touch or mouse) and shows a thin scroll bar; otherwise it lets every touch through.
+// Rows go into `content`, in the coordinates of the parent layer.
+class ResultListBox : public Layer
+{
+public:
+	static ResultListBox *create(const Rect &view, float maxScroll);
+	bool init(const Rect &view, float maxScroll);
+
+	Node *content = nullptr;
+
+protected:
+	void onEnter();
+	void onExit();
+	bool ccTouchBegan(Touch *touch, Event *event);
+	void ccTouchMoved(Touch *touch, Event *event);
+	void ccTouchEnded(Touch *touch, Event *event);
+
+private:
+	void setScroll(float scroll);
+
+	Rect _view;
+	float _maxScroll = 0;
+	float _scroll = 0;
+	float _lastY = 0;
+	LayerColor *_bar = nullptr;
+};
+
 class GameOver : public Layer
 {
 public:

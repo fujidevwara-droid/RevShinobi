@@ -29,8 +29,42 @@ public:
 	// and bench members alike), so one function sets up both.
 	using Loadout = std::function<void(Hero *hero, bool playerSide)>;
 
+	// What the result screen shows for one hero. A hero that fell is despawned, so its numbers are
+	// copied at that moment; the others are read live.
+	struct Stats
+	{
+		uint32_t kills = 0;
+		uint32_t deaths = 0;
+		uint32_t flogs = 0;
+		std::vector<int> gears;
+	};
+
+	struct RosterEntry
+	{
+		std::string key; // the name the hero was spawned with
+		Stats stats;
+		Hero *hero = nullptr; // null once it fell
+	};
+
+	static Stats statsOf(Hero *hero)
+	{
+		Stats s;
+		if (!hero)
+			return s;
+		s.kills = hero->getKillNum();
+		s.deaths = hero->_deadNum;
+		s.flogs = hero->_flogNum;
+		for (auto gear : hero->getGearArray())
+			s.gears.push_back(static_cast<int>(gear));
+		return s;
+	}
+
 	struct Side
 	{
+		// The roster as it was picked: the hero the side started with first, then its bench in slot
+		// order. Unlike `bench` it never changes, so the result screen can list everyone in a fixed order.
+		std::vector<std::string> order;
+		std::unordered_map<std::string, Stats> fallenStats;
 		// Slot-ordered names of who is waiting. When a hero swaps in, its slot
 		// is relabelled with whoever left the field, so a slot always shows
 		// the hero that is currently benched there (or the one that fell).
@@ -88,7 +122,11 @@ public:
 			return;
 
 		for (auto &s : _sides)
+		{
 			s.heroes.clear();
+			s.order.clear();
+			s.fallenStats.clear();
+		}
 		_benched.clear();
 
 		const Group playerGroup = player->getGroup();
@@ -105,8 +143,12 @@ public:
 		}
 
 		side(true).heroes[player->getName()] = player;
+		side(true).order.push_back(player->getName());
 		if (enemy)
+		{
 			side(false).heroes[enemy->getName()] = enemy;
+			side(false).order.push_back(enemy->getName());
+		}
 
 		std::vector<std::pair<Hero *, bool>> benchedNow;
 		int charId = kFirstBenchCharId; // distinct ids so the minimap can tell them apart
@@ -128,6 +170,7 @@ public:
 				hero->enableReborn = false;
 				hero->enterBench(); // never visible, targetable or AI-driven, not even for a frame
 				s.heroes[name] = hero;
+				s.order.push_back(name);
 				_benched.push_back(hero);
 				benchedNow.emplace_back(hero, playerSide);
 			}
@@ -234,6 +277,32 @@ public:
 				return entry.first;
 		}
 		return hero ? hero->getName() : std::string();
+	}
+
+	// Everyone a side started with - the field, the bench and the fallen - in roster order, for the
+	// result screen.
+	std::vector<RosterEntry> roster(bool playerSide) const
+	{
+		std::vector<RosterEntry> out;
+		const Side &s = side(playerSide);
+		for (const auto &key : s.order)
+		{
+			RosterEntry entry;
+			entry.key = key;
+			const auto fell = s.fallenStats.find(key);
+			const auto live = s.heroes.find(key);
+			if (fell != s.fallenStats.end())
+				entry.stats = fell->second;
+			else if (live != s.heroes.end() && live->second)
+			{
+				entry.hero = live->second;
+				entry.stats = statsOf(live->second);
+			}
+			else
+				continue; // never made it onto the battlefield
+			out.push_back(std::move(entry));
+		}
+		return out;
 	}
 
 	Hero *activeHero(bool playerSide)
@@ -593,6 +662,7 @@ public:
 
 			const std::string deadKey = keyOf(deadHero, playerSide);
 			s.fallen.insert(deadKey);
+			s.fallenStats[deadKey] = statsOf(deadHero); // it is about to be despawned
 			s.heroes.erase(deadKey);
 			s.unavailable.erase(deadKey);
 
