@@ -1584,6 +1584,40 @@ void GameLayer::onLeft()
 		return;
 	}
 
+	// GameOver's "Select" button: back to the select screen for a fresh pick,
+	// same handoff as the quick restart above but with no team retained.
+	if (_returnToSelect)
+	{
+		_returnToSelect = false;
+
+		auto tempSelect = SelectLayer::create();
+		auto handler = getGameModeHandler();
+		handler->selectLayer = tempSelect;
+		handler->onInitHeros();
+
+		auto loadScene = Scene::create();
+		auto loadLayer = LoadLayer::create();
+		loadLayer->preloadAudio();
+		loadScene->addChild(loadLayer);
+
+		Director::sharedDirector()->replaceScene(TransitionFade::create(1.0f, loadScene));
+		return;
+	}
+
+	// GameOver's "Gamemode" button: back to the game-mode menu, same as
+	// StartMenu::onTrainingCallBack().
+	if (_returnToGameMode)
+	{
+		_returnToGameMode = false;
+
+		auto modeScene = Scene::create();
+		auto gameModeLayer = GameModeLayer::create();
+		modeScene->addChild(gameModeLayer);
+
+		Director::sharedDirector()->replaceScene(TransitionFade::create(1.25f, modeScene));
+		return;
+	}
+
 	lua_call_func(UiFlowKeys::kOnGameOver);
 }
 

@@ -305,6 +305,12 @@ public:
 	string _retainedAlly1;
 	string _retainedAlly2;
 
+	// GameOver's "Select" and "Gamemode" buttons: same onLeft() handoff as
+	// above, but landing on the select screen (fresh pick, team not carried)
+	// or the game-mode menu instead of starting the next match.
+	bool _returnToSelect = false;
+	bool _returnToGameMode = false;
+
 	// Duels / Arcade (see Systems/DuelSystem.hpp)
 	DuelSystem &duel() { return *_duel; }
 	// Called by the mode handler when a hero dies; resolved next frame.

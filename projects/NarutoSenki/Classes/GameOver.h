@@ -49,7 +49,7 @@ public:
 
 	Sprite *refreshBtn = nullptr;
 	MenuItem *upload_btn = nullptr;
-	MenuItem *start_btn = nullptr; // Arcade: next stage / new run
+	MenuItem *continue_btn = nullptr; // Arcade only: next stage / new run
 
 	string detailRecord;
 	float finnalScore;
@@ -66,12 +66,30 @@ private:
 	// a time so several unlocks at once do not stack on top of each other.
 	std::vector<string> _unlockPopupQueue;
 
-	void onBackToMenu(Ref *sender);
 	void listResult();
 	void onCancel(Ref *sender);
 	void onLeft(Ref *sender);
 	void onUPloadBtn(Ref *sender);
-	void onStartNextStage(Ref *sender);
+
+	// The four game-over actions. Exit is the old Close (same confirm-before-leaving
+	// popup); Select and Gamemode leave straight away, no confirmation; Continue is
+	// the old Start (Arcade only: next stage / new run with the same team).
+	void onExitBtn(Ref *sender);
+	void onSelectBtn(Ref *sender);
+	void onGamemodeBtn(Ref *sender);
+	void onContinueBtn(Ref *sender);
+
+	// Builds one of the four buttons above from the editor's custom-sprite entry
+	// named `name` (its per-mode/outcome position, scale and z order); returns
+	// null and creates nothing when the editor has no entry for the current mode
+	// and outcome (how Continue stays hidden outside Arcade).
+	MenuItem *buildActionButton(const char *name, Ref *target, SEL_MenuHandler selector);
+
+	// Duels/Arcade: one of the two bench-ally portraits beside the main one (see
+	// addAllyPortrait() in GameOver.cpp). `z` picks which of the editor's two
+	// "Asuma_half" rows to place it at - 5 for the front/bigger portrait, 4 for
+	// the back/smaller one.
+	void addAllyPortrait(const string &heroName, int z);
 
 	void showNextUnlockedPopup();
 	void onUnlockedPopupOK(Ref *sender);
