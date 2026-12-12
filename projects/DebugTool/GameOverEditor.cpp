@@ -97,6 +97,7 @@ enum Btn
 	BTN_DELETE,
 	BTN_PLACE_ALL, // sprite: this mode's and outcome's placement for all of them
 	BTN_COPY_OUTCOME, // nothing selected: this mode's layout of the shown outcome becomes the other outcome's too
+	BTN_COPY_MODE,    // nothing selected, Duels / Arcade: the shown outcome's layout of this mode becomes the other one's too
 	BTN_COUNT
 };
 
@@ -766,6 +767,7 @@ gp::RectF buttonRect(int b)
 	case BTN_SHOW_WIN: return gp::RectF(p.X + 14, p.Y + 398, 96, 26);
 	case BTN_SHOW_LOSE: return gp::RectF(p.X + 114, p.Y + 398, 96, 26);
 	case BTN_COPY_OUTCOME: return gp::RectF(p.X + 14, p.Y + 250, 302, 28);
+	case BTN_COPY_MODE: return gp::RectF(p.X + 14, p.Y + 284, 302, 28);
 	case BTN_PLACE_ALL: return gp::RectF(p.X + 158, p.Y + 434, 158, 28);
 	default: return gp::RectF(p.X + 14, p.Y + 434, 140, 28); // BTN_DELETE
 	}
@@ -795,6 +797,8 @@ bool buttonActive(int b)
 		return listSel();
 	if (b == BTN_COPY_OUTCOME)
 		return g->selected == kNone;
+	if (b == BTN_COPY_MODE)
+		return g->selected == kNone && (g->mode == gov::Mode::Duel || g->mode == gov::Mode::Arcade);
 	return customSel(); // anchor, flips, modes, delete, same everywhere
 }
 
@@ -878,6 +882,10 @@ void drawPanel(gp::Graphics &gr)
 		drawText(gr, L"Add image / Add from atlas (top bar) put a sprite of your own on the screen.", gp::RectF(p.X + 14, p.Y + 184, p.Width - 28, 56), g->fSmall.get(), C(150, 160, 180));
 		const bool win = g->outcome == gov::Outcome::Victory;
 		drawButton(gr, BTN_COPY_OUTCOME, win ? L"Copy this victory layout to Defeat" : L"Copy this defeat layout to Victory", true, false);
+		if (g->mode == gov::Mode::Duel)
+			drawButton(gr, BTN_COPY_MODE, win ? L"Copy this Duels victory layout to Arcade" : L"Copy this Duels defeat layout to Arcade", true, false);
+		else if (g->mode == gov::Mode::Arcade)
+			drawButton(gr, BTN_COPY_MODE, win ? L"Copy this Arcade victory layout to Duels" : L"Copy this Arcade defeat layout to Duels", true, false);
 		return;
 	}
 
@@ -1602,7 +1610,23 @@ void onButton(int b)
 		if (go)
 		{
 			g->edits.copyOutcome(g->mode, g->outcome, other);
-			setStatus(std::wstring(L"The ") + to + L" layout of " + modeName(g->mode) + L" now matches " + from + L". Sprites you added keep their own Victory / Defeat switches.");
+			setStatus(std::wstring(L"The ") + to + L" layout of " + modeName(g->mode) + L" now matches " + from +
+					  L", sprites you added included (they are switched on for " + to + L" if they were shown for " + from + L").");
+		}
+	}
+	else if (b == BTN_COPY_MODE)
+	{
+		const gov::Mode other = g->mode == gov::Mode::Duel ? gov::Mode::Arcade : gov::Mode::Duel;
+		const wchar_t *outName = outcomeName(g->outcome);
+		bool go = true;
+		if (g->edits.hasEdits(other, g->outcome))
+			go = MessageBoxW(g->hwnd, (std::wstring(L"Replace the ") + outName + L" layout of " + modeName(other) + L" with the one of " + modeName(g->mode) + L"?").c_str(),
+							 L"DebugTool", MB_YESNO | MB_ICONQUESTION) == IDYES;
+		if (go)
+		{
+			g->edits.copyMode(g->outcome, g->mode, other);
+			setStatus(std::wstring(L"The ") + outName + L" layout of " + modeName(other) + L" now matches " + modeName(g->mode) +
+					  L", sprites you added included. The next stage button (Arcade only) was left as it was.");
 		}
 	}
 	else if (b == BTN_ADD_IMAGE)

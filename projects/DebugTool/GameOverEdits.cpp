@@ -204,16 +204,45 @@ bool EditSet::setImage(int p, Mode m, Outcome o, const std::string &image)
 	return true;
 }
 
+void EditSet::copyLayout(Mode fromMode, Outcome fromOutcome, Mode toMode, Outcome toOutcome)
+{
+	const bool bothArcade = fromMode == Mode::Arcade && toMode == Mode::Arcade;
+	for (size_t i = 0; i < e_.size(); ++i)
+	{
+		if (parts()[i].arcadeOnly && !bothArcade) // the next stage button only exists in Arcade
+			continue;
+		e_[i][slot(toMode, toOutcome)] = e_[i][slot(fromMode, fromOutcome)];
+	}
+	for (CustomSprite &c : custom_)
+	{
+		c.at(toMode, toOutcome) = c.at(fromMode, fromOutcome);
+		// A sprite shown in the source has to be shown in the target too, or the copy would not be seen. The
+		// switches belong to the whole sprite (not to one mode + outcome), so this can also show it elsewhere.
+		if (c.inMode[(int)fromMode] && c.onOutcome[(int)fromOutcome])
+		{
+			c.inMode[(int)toMode] = true;
+			c.onOutcome[(int)toOutcome] = true;
+		}
+	}
+}
+
 void EditSet::copyOutcome(Mode m, Outcome from, Outcome to)
 {
-	for (auto &p : e_)
-		p[slot(m, to)] = p[slot(m, from)];
+	copyLayout(m, from, m, to);
+}
+
+void EditSet::copyMode(Outcome o, Mode from, Mode to)
+{
+	copyLayout(from, o, to, o);
 }
 
 bool EditSet::hasEdits(Mode m, Outcome o) const
 {
 	for (const auto &p : e_)
 		if (!p[slot(m, o)].isDefault())
+			return true;
+	for (const auto &c : custom_)
+		if (c.inMode[(int)m] && c.onOutcome[(int)o])
 			return true;
 	return false;
 }

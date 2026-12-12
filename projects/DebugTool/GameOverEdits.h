@@ -158,8 +158,12 @@ public:
 	void setHidden(int p, Mode m, Outcome o, bool hidden);    // ignored for parts that can not be hidden
 	void resetPart(int p, Mode m, Outcome o) { e_[p][slot(m, o)] = PartEdit(); }
 
-	// The whole layout of one mode: copy the victory one over the defeat one or the other way round.
+	// The whole layout of one mode: copy the victory one over the defeat one or the other way round. The sprites of
+	// its own go along (their placement for this mode and outcome; they are switched on for the target when they
+	// are shown for the source).
 	void copyOutcome(Mode m, Outcome from, Outcome to);
+	// The same for one outcome across two modes (Duels <-> Arcade): the Arcade-only parts are left alone.
+	void copyMode(Outcome o, Mode from, Mode to);
 	bool hasEdits(Mode m, Outcome o) const;
 
 	// --- sprites of its own ---
@@ -183,6 +187,7 @@ public:
 	static bool hasBlock(const std::string &fileText);
 
 private:
+	void copyLayout(Mode fromMode, Outcome fromOutcome, Mode toMode, Outcome toOutcome);
 	static int slot(Mode m, Outcome o) { return (int)m + kModeCount * (int)o; }
 
 	std::vector<std::array<PartEdit, kModeCount * kOutcomeCount>> e_;
