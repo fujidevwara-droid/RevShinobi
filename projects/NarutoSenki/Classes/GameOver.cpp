@@ -40,8 +40,8 @@ struct Sprite
 {
 	const char *name;
 	const char *image; // "#frame.png" or an image file
-	int modes;         // bit per mode number
-	int outcomes;      // bit per outcome: 1 victory, 2 defeat
+	int mode;          // 0 Normal, 1 Duels, 2 Arcade, 3 OneVsOne: one row per mode and outcome the sprite is shown in
+	int outcome;       // 0 victory, 1 defeat
 	float fx, fy;      // where on the screen x / y are measured from: 0, 0.5 or 1 of its width / height
 	float x, y, scale;
 	int z;
@@ -109,8 +109,8 @@ void addCustomSprites(Node *parent)
 	const int mode = gameMode == GameMode::Arcade ? 2 : (gameMode == GameMode::Duels ? 1 : (gameMode == GameMode::OneVsOne ? 3 : 0));
 	for (const GameOverLayout::Sprite *s = GameOverLayout::kSprites; s->name; ++s)
 	{
-		if (!(s->modes & (1 << mode)) || !(s->outcomes & (1 << (s_layoutWin ? 0 : 1))))
-			continue;
+		if (s->mode != mode || s->outcome != (s_layoutWin ? 0 : 1))
+			continue; // the editor keeps one row per mode and outcome the sprite is shown in
 		Sprite *sprite = spriteFromImage(s->image);
 		if (!sprite)
 			continue; // a missing image must not break the screen

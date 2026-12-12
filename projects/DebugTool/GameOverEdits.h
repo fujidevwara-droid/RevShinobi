@@ -104,6 +104,22 @@ struct PartEdit
 	}
 };
 
+// Where a sprite of its own is in one game mode and outcome. Every mode and outcome has its own, so the same sprite
+// can sit somewhere else (or be bigger, flipped, in front of something else) in a duel than in a team match.
+struct Placement
+{
+	hud::Anchor anchor = hud::Anchor::MiddleCenter; // the point of the screen x / y are measured from
+	float x = 0, y = 0;                              // position of the sprite's centre, Cocos: y up
+	float scale = 1;
+	int z = 100;
+	bool flipX = false, flipY = false;
+
+	bool operator==(const Placement &o) const
+	{
+		return anchor == o.anchor && x == o.x && y == o.y && scale == o.scale && z == o.z && flipX == o.flipX && flipY == o.flipY;
+	}
+};
+
 struct CustomSprite
 {
 	std::string id;    // "Custom1"
@@ -111,16 +127,14 @@ struct CustomSprite
 	std::string image; // "#frame.png" (plist frame) or an image file under Resources
 	std::array<bool, kModeCount> inMode = { true, true, true, true }; // by Mode number
 	std::array<bool, kOutcomeCount> onOutcome = { true, true };        // victory, defeat
-	hud::Anchor anchor = hud::Anchor::MiddleCenter; // the point of the screen x / y are measured from
-	float x = 0, y = 0;                              // position of the sprite's centre, Cocos: y up
-	float scale = 1;
-	int z = 100;
-	bool flipX = false, flipY = false;
+	std::array<Placement, kModeCount * kOutcomeCount> place;           // by mode and outcome: see at()
+
+	Placement &at(Mode m, Outcome o) { return place[(int)m + kModeCount * (int)o]; }
+	const Placement &at(Mode m, Outcome o) const { return place[(int)m + kModeCount * (int)o]; }
 
 	bool operator==(const CustomSprite &o) const
 	{
-		return id == o.id && name == o.name && image == o.image && inMode == o.inMode && onOutcome == o.onOutcome && anchor == o.anchor && x == o.x && y == o.y &&
-			   scale == o.scale && z == o.z && flipX == o.flipX && flipY == o.flipY;
+		return id == o.id && name == o.name && image == o.image && inMode == o.inMode && onOutcome == o.onOutcome && place == o.place;
 	}
 };
 
@@ -154,6 +168,7 @@ public:
 	int addCustom(CustomSprite c); // the id is assigned here; returns the index
 	void setCustom(int i, const CustomSprite &c);
 	void removeCustom(int i) { custom_.erase(custom_.begin() + i); }
+	void useEverywhere(int i, Mode m, Outcome o); // this mode's and outcome's placement becomes every mode's and outcome's
 
 	bool isDefault() const;
 	bool operator==(const EditSet &o) const { return e_ == o.e_ && custom_ == o.custom_; }

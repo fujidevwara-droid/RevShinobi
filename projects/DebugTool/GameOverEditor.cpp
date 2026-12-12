@@ -95,6 +95,7 @@ enum Btn
 	BTN_SHOW_WIN,  // outcomes the sprite is shown for
 	BTN_SHOW_LOSE,
 	BTN_DELETE,
+	BTN_PLACE_ALL, // sprite: this mode's and outcome's placement for all of them
 	BTN_COPY_OUTCOME, // nothing selected: this mode's layout of the shown outcome becomes the other outcome's too
 	BTN_COUNT
 };
@@ -572,15 +573,16 @@ std::vector<Item> buildScene()
 		const gov::CustomSprite &c = g->edits.custom(i);
 		if (!c.inMode[(int)mode] || !c.onOutcome[(int)g->outcome])
 			continue;
+		const gov::Placement &pl = c.at(mode, g->outcome); // every mode and outcome has its own
 		Item it;
 		it.sel = partCount() + i;
-		it.z = c.z;
+		it.z = pl.z;
 		it.image = c.image;
-		it.scale = c.scale;
-		it.flipX = c.flipX;
-		it.flipY = c.flipY;
-		it.x = W_ * anchorFracX(c.anchor) + c.x;
-		it.y = H_ * anchorFracY(c.anchor) + c.y;
+		it.scale = pl.scale;
+		it.flipX = pl.flipX;
+		it.flipY = pl.flipY;
+		it.x = W_ * anchorFracX(pl.anchor) + pl.x;
+		it.y = H_ * anchorFracY(pl.anchor) + pl.y;
 		v.push_back(it);
 	}
 
@@ -764,6 +766,7 @@ gp::RectF buttonRect(int b)
 	case BTN_SHOW_WIN: return gp::RectF(p.X + 14, p.Y + 398, 96, 26);
 	case BTN_SHOW_LOSE: return gp::RectF(p.X + 114, p.Y + 398, 96, 26);
 	case BTN_COPY_OUTCOME: return gp::RectF(p.X + 14, p.Y + 250, 302, 28);
+	case BTN_PLACE_ALL: return gp::RectF(p.X + 158, p.Y + 434, 158, 28);
 	default: return gp::RectF(p.X + 14, p.Y + 434, 140, 28); // BTN_DELETE
 	}
 }
@@ -792,7 +795,7 @@ bool buttonActive(int b)
 		return listSel();
 	if (b == BTN_COPY_OUTCOME)
 		return g->selected == kNone;
-	return customSel(); // anchor, flips, modes, delete
+	return customSel(); // anchor, flips, modes, delete, same everywhere
 }
 
 void drawButton(gp::Graphics &gr, int b, const std::wstring &text, bool enabled, bool on)
@@ -889,15 +892,17 @@ void drawPanel(gp::Graphics &gr)
 	{
 		const gov::CustomSprite &c = g->edits.custom(customIndex(g->selected));
 		drawText(gr, (gov::isFrameImage(c.image) ? L"Atlas frame: " : L"Image file: ") + W(c.image), gp::RectF(p.X + 14, p.Y + 234, p.Width - 28, 22), g->fSmall.get(), C(130, 140, 160));
-		drawButton(gr, BTN_ANCHOR, std::wstring(L"Measured from: ") + W(hud::anchorName(c.anchor)), true, false);
-		drawButton(gr, BTN_FLIPX, c.flipX ? L"Flip X *" : L"Flip X", true, c.flipX);
-		drawButton(gr, BTN_FLIPY, c.flipY ? L"Flip Y *" : L"Flip Y", true, c.flipY);
+		const gov::Placement &pl = c.at(g->mode, g->outcome);
+		drawButton(gr, BTN_ANCHOR, std::wstring(L"Measured from: ") + W(hud::anchorName(pl.anchor)), true, false);
+		drawButton(gr, BTN_FLIPX, pl.flipX ? L"Flip X *" : L"Flip X", true, pl.flipX);
+		drawButton(gr, BTN_FLIPY, pl.flipY ? L"Flip Y *" : L"Flip Y", true, pl.flipY);
 		for (int u = 0; u < gov::kModeCount; ++u)
 			drawButton(gr, BTN_SHOW0 + u, modeName(kUiModes[u]), true, c.inMode[(int)kUiModes[u]]);
 		drawButton(gr, BTN_SHOW_WIN, L"Victory", true, c.onOutcome[0]);
 		drawButton(gr, BTN_SHOW_LOSE, L"Defeat", true, c.onOutcome[1]);
 		drawButton(gr, BTN_DELETE, L"Delete sprite", true, false);
-		drawText(gr, L"Shown in the modes and outcomes that are lit. Measured from a corner / edge / the centre of the screen, Y up.", gp::RectF(p.X + 14, p.Y + 470, p.Width - 28, 40), g->fSmall.get(), C(130, 140, 160));
+		drawButton(gr, BTN_PLACE_ALL, L"Same in every mode", true, false);
+		drawText(gr, L"Position, scale, order and flips are kept per mode and outcome. Measured from a corner / edge / the centre of the screen, Y up.", gp::RectF(p.X + 14, p.Y + 470, p.Width - 28, 40), g->fSmall.get(), C(130, 140, 160));
 	}
 	else
 	{
@@ -1039,8 +1044,8 @@ void syncEdits()
 		}
 		else if (customSel())
 		{
-			const gov::CustomSprite &c = g->edits.custom(customIndex(g->selected));
-			text = numText(k == 0 ? c.x : (k == 1 ? c.y : (k == 2 ? c.scale : (float)c.z)));
+			const gov::Placement &pl = g->edits.custom(customIndex(g->selected)).at(g->mode, g->outcome);
+			text = numText(k == 0 ? pl.x : (k == 1 ? pl.y : (k == 2 ? pl.scale : (float)pl.z)));
 		}
 		else if (partSel())
 		{
@@ -1082,10 +1087,11 @@ void commitEdits()
 	{
 		const int ci = customIndex(g->selected);
 		gov::CustomSprite c = g->edits.custom(ci);
-		c.x = boxValue(0, c.x);
-		c.y = boxValue(1, c.y);
-		c.scale = boxValue(2, c.scale);
-		c.z = (int)std::lround(boxValue(3, (float)c.z));
+		gov::Placement &pl = c.at(g->mode, g->outcome); // only this mode's and outcome's placement changes
+		pl.x = boxValue(0, pl.x);
+		pl.y = boxValue(1, pl.y);
+		pl.scale = boxValue(2, pl.scale);
+		pl.z = (int)std::lround(boxValue(3, (float)pl.z));
 		g->edits.setCustom(ci, c);
 	}
 	else if (partSel())
@@ -1440,9 +1446,9 @@ bool selectionPos(float &a, float &b)
 {
 	if (customSel())
 	{
-		const gov::CustomSprite &c = g->edits.custom(customIndex(g->selected));
-		a = c.x;
-		b = c.y;
+		const gov::Placement &pl = g->edits.custom(customIndex(g->selected)).at(g->mode, g->outcome);
+		a = pl.x;
+		b = pl.y;
 		return true;
 	}
 	if (!partSel())
@@ -1459,8 +1465,8 @@ void setSelectionPos(float a, float b)
 	{
 		const int ci = customIndex(g->selected);
 		gov::CustomSprite c = g->edits.custom(ci);
-		c.x = a;
-		c.y = b;
+		c.at(g->mode, g->outcome).x = a;
+		c.at(g->mode, g->outcome).y = b;
 		g->edits.setCustom(ci, c);
 	}
 	else if (partSel())
@@ -1658,11 +1664,24 @@ void onButton(int b)
 		}
 	}
 	else if (b == BTN_ANCHOR)
-		editCustom([](gov::CustomSprite &c, int) { c.anchor = (hud::Anchor)(((int)c.anchor + 1) % 9); }, 0);
+		editCustom([](gov::CustomSprite &c, int)
+				   {
+					   gov::Placement &pl = c.at(g->mode, g->outcome);
+					   pl.anchor = (hud::Anchor)(((int)pl.anchor + 1) % 9);
+				   },
+				   0);
 	else if (b == BTN_FLIPX)
-		editCustom([](gov::CustomSprite &c, int) { c.flipX = !c.flipX; }, 0);
+		editCustom([](gov::CustomSprite &c, int) { c.at(g->mode, g->outcome).flipX = !c.at(g->mode, g->outcome).flipX; }, 0);
 	else if (b == BTN_FLIPY)
-		editCustom([](gov::CustomSprite &c, int) { c.flipY = !c.flipY; }, 0);
+		editCustom([](gov::CustomSprite &c, int) { c.at(g->mode, g->outcome).flipY = !c.at(g->mode, g->outcome).flipY; }, 0);
+	else if (b == BTN_PLACE_ALL)
+	{
+		if (customSel())
+		{
+			g->edits.useEverywhere(customIndex(g->selected), g->mode, g->outcome);
+			setStatus(L"This placement now applies to every game mode and outcome of the sprite.");
+		}
+	}
 	else if (b >= BTN_SHOW0 && b <= BTN_SHOW3)
 		editCustom([](gov::CustomSprite &c, int mode) { c.inMode[mode] = !c.inMode[mode]; }, (int)kUiModes[b - BTN_SHOW0]);
 	else if (b == BTN_SHOW_WIN || b == BTN_SHOW_LOSE)

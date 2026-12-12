@@ -133,8 +133,18 @@ void EditSet::setCustom(int i, const CustomSprite &c)
 	const std::string id = custom_[i].id;
 	custom_[i] = c;
 	custom_[i].id = id;
-	custom_[i].scale = std::max(0.01f, std::min(50.0f, custom_[i].scale));
-	custom_[i].z = clampInt(custom_[i].z, -10000, 10000);
+	for (Placement &p : custom_[i].place)
+	{
+		p.scale = std::max(0.01f, std::min(50.0f, p.scale));
+		p.z = clampInt(p.z, -10000, 10000);
+	}
+}
+
+void EditSet::useEverywhere(int i, Mode m, Outcome o)
+{
+	const Placement from = custom_[i].at(m, o);
+	for (Placement &p : custom_[i].place)
+		p = from;
 }
 
 void EditSet::setRows(int p, Mode m, Outcome o, const Rows &rows)
@@ -266,30 +276,34 @@ std::string EditSet::generate(const std::string &eol) const
 	for (const CustomSprite &c : custom_)
 	{
 		std::string modes;
-		int mask = 0;
 		for (int m = 0; m < kModeCount; ++m)
-		{
 			modes += c.inMode[m] ? '1' : '0';
-			if (c.inMode[m])
-				mask |= 1 << m;
-		}
 		std::string outcomes;
-		int outcomeMask = 0;
 		for (int o = 0; o < kOutcomeCount; ++o)
-		{
 			outcomes += c.onOutcome[o] ? '1' : '0';
-			if (c.onOutcome[o])
-				outcomeMask |= 1 << o;
-		}
-		line("// sprite " + c.id + " name=" + c.name + " image=" + c.image + " modes=" + modes + " outcomes=" + outcomes + " anchor=" + hud::anchorCode(c.anchor) +
-			 " x=" + num(c.x) + " y=" + num(c.y) + " scale=" + num(c.scale) + " z=" + std::to_string(c.z) + " flipx=" + (c.flipX ? "1" : "0") +
-			 " flipy=" + (c.flipY ? "1" : "0"));
-		const int ai = (int)c.anchor;
-		const float fx = ai % 3 == 0 ? 0.0f : (ai % 3 == 1 ? 0.5f : 1.0f);
-		const float fy = ai / 3 == 0 ? 1.0f : (ai / 3 == 1 ? 0.5f : 0.0f); // Cocos: y up
-		sprites.push_back(std::string("\t{ \"") + c.name + "\", \"" + c.image + "\", " + std::to_string(mask) + ", " + std::to_string(outcomeMask) + ", " + fnum(fx) + ", " + fnum(fy) +
-						  ", " + fnum(c.x) + ", " + fnum(c.y) + ", " + fnum(c.scale) + ", " + std::to_string(c.z) + ", " +
-						  (c.flipX ? "true" : "false") + ", " + (c.flipY ? "true" : "false") + " },");
+
+		auto placement = [&](const Placement &p) -> std::string
+		{
+			return std::string(" anchor=") + hud::anchorCode(p.anchor) + " x=" + num(p.x) + " y=" + num(p.y) + " scale=" + num(p.scale) +
+				   " z=" + std::to_string(p.z) + " flipx=" + (p.flipX ? "1" : "0") + " flipy=" + (p.flipY ? "1" : "0");
+		};
+		const Placement &base = c.at(Mode::Normal, Outcome::Victory);
+		line("// sprite " + c.id + " name=" + c.name + " image=" + c.image + " modes=" + modes + " outcomes=" + outcomes + placement(base));
+		for (int o = 0; o < kOutcomeCount; ++o)
+			for (int m = 0; m < kModeCount; ++m)
+			{
+				const Placement &p = c.at((Mode)m, (Outcome)o);
+				if (!(p == base)) // the sprite line above says it for every mode and outcome that is not listed here
+					line("// place " + c.id + " mode=" + modeName(m) + " outcome=" + outcomeName(o) + placement(p));
+				if (!c.inMode[m] || !c.onOutcome[o])
+					continue;
+				const int ai = (int)p.anchor;
+				const float fx = ai % 3 == 0 ? 0.0f : (ai % 3 == 1 ? 0.5f : 1.0f);
+				const float fy = ai / 3 == 0 ? 1.0f : (ai / 3 == 1 ? 0.5f : 0.0f); // Cocos: y up
+				sprites.push_back(std::string("\t{ \"") + c.name + "\", \"" + c.image + "\", " + std::to_string(m) + ", " + std::to_string(o) + ", " + fnum(fx) +
+								  ", " + fnum(fy) + ", " + fnum(p.x) + ", " + fnum(p.y) + ", " + fnum(p.scale) + ", " + std::to_string(p.z) + ", " +
+								  (p.flipX ? "true" : "false") + ", " + (p.flipY ? "true" : "false") + " },");
+			}
 	}
 
 	line("namespace GameOverLayout");
@@ -320,8 +334,8 @@ std::string EditSet::generate(const std::string &eol) const
 	line("{");
 	line("\tconst char *name;");
 	line("\tconst char *image; // \"#frame.png\" or an image file");
-	line("\tint modes;         // bit per mode number");
-	line("\tint outcomes;      // bit per outcome: 1 victory, 2 defeat");
+	line("\tint mode;          // 0 Normal, 1 Duels, 2 Arcade, 3 OneVsOne: one row per mode and outcome the sprite is shown in");
+	line("\tint outcome;       // 0 victory, 1 defeat");
 	line("\tfloat fx, fy;      // where on the screen x / y are measured from: 0, 0.5 or 1 of its width / height");
 	line("\tfloat x, y, scale;");
 	line("\tint z;");
@@ -396,7 +410,9 @@ bool EditSet::parse(const std::string &fileText, std::vector<std::string> &warni
 		}
 	}
 
-	// modes= has 4 digits now; the 3 digit lines of the first version (Normal, Duels, Arcade) load as well
+	// modes= has 4 digits now; the 3 digit lines of the first version (Normal, Duels, Arcade) load as well. The
+	// anchor / x / y ... on the sprite line are its placement everywhere; "// place" lines (below) give another one to a
+	// single mode and outcome.
 	static const std::regex spriteRe(
 		R"(//\s*sprite\s+(\w+)\s+name=(\S+)\s+image=(\S+)\s+modes=([01]{3,4})(?:\s+outcomes=([01]{2}))?\s+anchor=(\w+)\s+x=(-?[0-9.]+)\s+y=(-?[0-9.]+)\s+scale=([0-9.]+)\s+z=(-?\d+)\s+flipx=([01])\s+flipy=([01]))");
 	for (auto it = std::sregex_iterator(block.begin(), block.end(), spriteRe); it != std::sregex_iterator(); ++it)
@@ -411,17 +427,19 @@ bool EditSet::parse(const std::string &fileText, std::vector<std::string> &warni
 		if (m[5].matched)
 			for (int k = 0; k < kOutcomeCount; ++k)
 				c.onOutcome[k] = m[5].str()[k] == '1';
-		c.x = std::strtof(m[7].str().c_str(), nullptr);
-		c.y = std::strtof(m[8].str().c_str(), nullptr);
-		c.scale = std::strtof(m[9].str().c_str(), nullptr);
-		c.z = std::atoi(m[10].str().c_str());
-		c.flipX = m[11] == "1";
-		c.flipY = m[12] == "1";
-		if (!validImage(c.image) || !hud::anchorFromCode(m[6], c.anchor))
+		Placement base;
+		base.x = std::strtof(m[7].str().c_str(), nullptr);
+		base.y = std::strtof(m[8].str().c_str(), nullptr);
+		base.scale = std::strtof(m[9].str().c_str(), nullptr);
+		base.z = std::atoi(m[10].str().c_str());
+		base.flipX = m[11] == "1";
+		base.flipY = m[12] == "1";
+		if (!validImage(c.image) || !hud::anchorFromCode(m[6], base.anchor))
 		{
 			warnings.push_back("GAMEOVERLAYOUT block: the sprite '" + c.name + "' could not be read and was dropped.");
 			continue;
 		}
+		c.place.fill(base);
 		const int i = parsed.addCustom(c);
 		parsed.setCustom(i, c);
 		bool taken = false; // keep the id the file had when it is free
@@ -430,6 +448,33 @@ bool EditSet::parse(const std::string &fileText, std::vector<std::string> &warni
 		if (!taken)
 			parsed.custom_[i].id = m[1];
 	}
+
+	static const std::regex placeRe(
+		R"(//\s*place\s+(\w+)\s+mode=(Normal|Duels|Arcade|OneVsOne)\s+outcome=(Victory|Defeat)\s+anchor=(\w+)\s+x=(-?[0-9.]+)\s+y=(-?[0-9.]+)\s+scale=([0-9.]+)\s+z=(-?\d+)\s+flipx=([01])\s+flipy=([01]))");
+	for (auto it = std::sregex_iterator(block.begin(), block.end(), placeRe); it != std::sregex_iterator(); ++it)
+	{
+		const std::smatch &m = *it;
+		CustomSprite *target = nullptr;
+		for (CustomSprite &c : parsed.custom_)
+			if (c.id == m[1].str())
+				target = &c;
+		Placement p;
+		if (!target || !hud::anchorFromCode(m[4], p.anchor))
+		{
+			warnings.push_back("GAMEOVERLAYOUT block: a placement of the sprite '" + m[1].str() + "' was dropped.");
+			continue;
+		}
+		p.x = std::strtof(m[5].str().c_str(), nullptr);
+		p.y = std::strtof(m[6].str().c_str(), nullptr);
+		p.scale = std::strtof(m[7].str().c_str(), nullptr);
+		p.z = std::atoi(m[8].str().c_str());
+		p.flipX = m[9] == "1";
+		p.flipY = m[10] == "1";
+		const Mode mode = m[2] == "Normal" ? Mode::Normal : (m[2] == "Duels" ? Mode::Duel : (m[2] == "Arcade" ? Mode::Arcade : Mode::OneVsOne));
+		target->at(mode, m[3] == "Victory" ? Outcome::Victory : Outcome::Defeat) = p;
+	}
+	for (int i = 0; i < parsed.customCount(); ++i)
+		parsed.setCustom(i, parsed.custom_[i]); // the same limits as an edit in the editor
 	*this = parsed;
 	return true;
 }
