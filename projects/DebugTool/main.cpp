@@ -10,6 +10,7 @@
 
 #include "Editor.h"
 #include "MainMenu.h"
+#include "GameOverEditor.h"
 #include "SelectEditor.h"
 
 namespace
@@ -18,16 +19,19 @@ namespace
 	const wchar_t kTitle[]     = L"DebugTool";
 	const wchar_t kTitleHud[]  = L"DebugTool - HUD editor";
 	const wchar_t kTitleSelect[] = L"DebugTool - Select screen editor";
+	const wchar_t kTitleGameOver[] = L"DebugTool - Game over screen editor";
 	const UINT kMsgBackToMenu  = WM_APP + 1; // posted by the editor's "Back to main menu"
 
 	bool g_inEditor = false;
-	bool g_isSelect = false; // which editor is open: the Select screen editor, or the HUD editor
+	bool g_isSelect = false; // which editor is open: the Select screen editor, the game over screen editor or (neither) the HUD editor
+	bool g_isGameOver = false;
 	std::wstring g_arg;
 
 	void startHudEditor(HWND hWnd)
 	{
 		g_inEditor = true;
 		g_isSelect = false;
+		g_isGameOver = false;
 		SetWindowTextW(hWnd, kTitleHud);
 		editor::init(hWnd, g_arg);
 		editor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
@@ -38,9 +42,21 @@ namespace
 	{
 		g_inEditor = true;
 		g_isSelect = true;
+		g_isGameOver = false;
 		SetWindowTextW(hWnd, kTitleSelect);
 		selecteditor::init(hWnd, g_arg);
 		selecteditor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
+		InvalidateRect(hWnd, nullptr, FALSE);
+	}
+
+	void startGameOverEditor(HWND hWnd)
+	{
+		g_inEditor = true;
+		g_isSelect = false;
+		g_isGameOver = true;
+		SetWindowTextW(hWnd, kTitleGameOver);
+		gameovereditor::init(hWnd, g_arg);
+		gameovereditor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
 		InvalidateRect(hWnd, nullptr, FALSE);
 	}
 
@@ -123,7 +139,9 @@ namespace
 		{
 			if (msg == kMsgBackToMenu)
 			{
-				if (g_isSelect)
+				if (g_isGameOver)
+					gameovereditor::shutdown();
+				else if (g_isSelect)
 					selecteditor::shutdown();
 				else
 					editor::shutdown();
@@ -132,8 +150,9 @@ namespace
 				InvalidateRect(hWnd, nullptr, FALSE);
 				return 0;
 			}
-			const bool used = g_isSelect ? selecteditor::handleMessage(hWnd, msg, wParam, lParam, handled)
-										 : editor::handleMessage(hWnd, msg, wParam, lParam, handled);
+			const bool used = g_isGameOver ? gameovereditor::handleMessage(hWnd, msg, wParam, lParam, handled)
+										   : (g_isSelect ? selecteditor::handleMessage(hWnd, msg, wParam, lParam, handled)
+														 : editor::handleMessage(hWnd, msg, wParam, lParam, handled));
 			if (used)
 				return handled;
 		}
@@ -145,6 +164,8 @@ namespace
 				startHudEditor(hWnd);
 			else if (chosen == mainmenu::Choice::Select)
 				startSelectEditor(hWnd);
+			else if (chosen == mainmenu::Choice::GameOver)
+				startGameOverEditor(hWnd);
 			if (used)
 				return handled;
 		}

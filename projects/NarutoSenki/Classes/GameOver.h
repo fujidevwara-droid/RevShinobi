@@ -54,7 +54,8 @@ public:
 	string detailRecord;
 	float finnalScore;
 
-	static GameOver *create(RenderTexture *snapshoot);
+	// isWin is known before init() builds the screen, so the editor's victory / defeat layouts can apply to every part.
+	static GameOver *create(RenderTexture *snapshoot, bool isWin = false);
 
 private:
 	// An owned string: it used to point into a hero's own name buffer, which

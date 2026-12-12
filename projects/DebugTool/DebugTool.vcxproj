@@ -58,6 +58,8 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Editor.cpp" />
     <ClCompile Include="MainMenu.cpp" />
+    <ClCompile Include="GameOverEditor.cpp" />
+    <ClCompile Include="GameOverEdits.cpp" />
     <ClCompile Include="SelectEditor.cpp" />
     <ClCompile Include="SelectEdits.cpp" />
     <ClCompile Include="Pickers.cpp" />
@@ -72,6 +74,8 @@
   <ItemGroup>
     <ClInclude Include="Editor.h" />
     <ClInclude Include="MainMenu.h" />
+    <ClInclude Include="GameOverEditor.h" />
+    <ClInclude Include="GameOverEdits.h" />
     <ClInclude Include="SelectEditor.h" />
     <ClInclude Include="SelectEdits.h" />
     <ClInclude Include="Pickers.h" />

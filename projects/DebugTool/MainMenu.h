@@ -12,6 +12,7 @@ enum class Choice
 	None,
 	Hud,    // HUD editor (HudLayer.cpp)
 	Select, // Select screen editor (SelectLayer.lua)
+	GameOver, // Game over screen editor (GameOver.cpp)
 };
 
 void init(HWND hwnd);

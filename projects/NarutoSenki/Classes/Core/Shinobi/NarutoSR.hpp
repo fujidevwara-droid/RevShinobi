@@ -191,6 +191,10 @@ class NarutoSR : public Hero
 		_mainTarget = nullptr;
 		findHeroHalf();
 
+		// _isArmored is also set by the cBuff form (changeAction), whose skill 1-3 are replaced by the SPC6-8 moves: only
+		// another armored state keeps the AI from using skills 1-3, the cBuff itself must not.
+		const bool skillsBlocked = _isArmored && !_isCBuffActive;
+
 		tryBuyGear(GearType::Gear03, GearType::Gear07, GearType::Gear02);
 
 		if (needBackToTowerToRestoreHP() || needBackToDefendTower())
@@ -209,7 +213,7 @@ class NarutoSR : public Hero
 					attack(OUGIS2);
 					return;
 				}
-				else if (_isCanSkill2 && !_isArmored)
+				else if (_isCanSkill2 && !skillsBlocked)
 				{
 					changeSide(sp);
 					attack(SKILL2);
@@ -246,12 +250,12 @@ class NarutoSR : public Hero
 					{
 						useGear(GearType::Gear03);
 					}
-					else if (_isCanSkill3 && !_isArmored && _mainTarget->getDEF() < 5000)
+					else if (_isCanSkill3 && !skillsBlocked && _mainTarget->getDEF() < 5000)
 					{
 						changeSide(sp);
 						attack(SKILL3);
 					}
-					else if (_isCanSkill1 && !_isArmored && _mainTarget->getDEF() < 5000)
+					else if (_isCanSkill1 && !skillsBlocked && _mainTarget->getDEF() < 5000)
 					{
 						changeSide(sp);
 						attack(SKILL1);
@@ -285,7 +289,7 @@ class NarutoSR : public Hero
 
 			if (isFreeState())
 			{
-				if (_isCanSkill2 && !_isArmored)
+				if (_isCanSkill2 && !skillsBlocked)
 				{
 					changeSide(sp);
 					attack(SKILL2);

@@ -275,6 +275,20 @@ void GameLayer::onEnter()
 	if (_isSurrender)
 	{
 		getGameModeHandler()->onSurrender();
+
+		if (getGameMode() == GameMode::Arcade)
+		{
+			// Leaving Arcade through the pause menu is not a loss, so there is no result to show: skip the
+			// game over screen and its popups and go back to the menu, the same teardown GameOver::onLeft()
+			// triggers (the mode's own cleanup, then onLeft() through _isExiting).
+			_isSurrender = false;
+			removeKeyEventHandler();
+			getGameModeHandler()->Internal_GameOver();
+			_isExiting = true;
+			onLeft();
+			return;
+		}
+
 		onGameOver(false);
 	}
 }
@@ -1481,7 +1495,7 @@ void GameLayer::onGameOver(bool isWin)
 	getGameModeHandler()->Internal_GameOver();
 
 	Scene* pscene = Scene::create();
-	GameOver* layer = GameOver::create(snapshoot);
+	GameOver* layer = GameOver::create(snapshoot, isWin);
 	layer->setWin(isWin);
 	pscene->addChild(layer);
 	Director::sharedDirector()->pushScene(pscene);

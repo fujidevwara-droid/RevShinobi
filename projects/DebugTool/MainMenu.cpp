@@ -33,6 +33,8 @@ const Entry kEntries[] = {
 	  L"The in-game HUD (HudLayer.cpp): move and scale elements, replace sprite images, add your own sprites.", true },
 	{ Choice::Select, L"Select screen editor",
 	  L"The character select screen (SelectLayer.lua): preview, button grid columns / pages / padding per game mode.", true },
+	{ Choice::GameOver, L"Game over screen editor",
+	  L"The result screen (GameOver.cpp): move, scale, re-order and re-skin its parts per game mode (Normal, Duels, Arcade).", true },
 };
 constexpr int kCount = (int)(sizeof(kEntries) / sizeof(kEntries[0]));
 
