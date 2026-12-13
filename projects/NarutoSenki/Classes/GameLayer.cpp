@@ -1584,23 +1584,25 @@ void GameLayer::onLeft()
 		return;
 	}
 
+	// The end-of-match purge dropped the atlases StartMenu:init() loads. The mode
+	// menu, the select screen and the loading screen all draw from them.
+	if (_returnToSelect || _returnToGameMode)
+	{
+		addSprites("Menu.plist");
+		addSprites("Result.plist");
+		addSprites("NamePlate.plist");
+		addSprites("UI.plist");
+	}
+
 	// GameOver's "Select" button: back to the select screen for a fresh pick,
 	// same handoff as the quick restart above but with no team retained.
 	if (_returnToSelect)
 	{
 		_returnToSelect = false;
 
-		auto tempSelect = SelectLayer::create();
-		auto handler = getGameModeHandler();
-		handler->selectLayer = tempSelect;
-		handler->onInitHeros();
-
-		auto loadScene = Scene::create();
-		auto loadLayer = LoadLayer::create();
-		loadLayer->preloadAudio();
-		loadScene->addChild(loadLayer);
-
-		Director::sharedDirector()->replaceScene(TransitionFade::create(1.0f, loadScene));
+		// The handler cannot pick heroes until the player has: open the real
+		// select screen for the mode that was just played.
+		GameModeLayer::enterMode(s_GameMode);
 		return;
 	}
 

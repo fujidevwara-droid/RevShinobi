@@ -128,7 +128,7 @@ public:
 	static constexpr float kHoldSeconds = 0.08f;
 	static constexpr float kFadeOutSeconds = 0.27f;
 
-	explicit TrapSystem(GameLayer *owner) : _owner(owner) {}
+	explicit TrapSystem(GameLayer* owner) : _owner(owner) {}
 	~TrapSystem()
 	{
 		releaseEntries();
@@ -139,7 +139,7 @@ public:
 	bool isActive() const { return _phase != Phase::Idle; }
 
 	// The XML command, from the hero that used it. banish: the hero stays out of it.
-	void arm(CharacterBase *caster, const string &mapName, int style, float seconds, int /*debuff*/, bool banish = false, bool dynamic = false, int buff = 0, float outsideSeconds = 0.0f)
+	void arm(CharacterBase* caster, const string& mapName, int style, float seconds, int /*debuff*/, bool banish = false, bool dynamic = false, int buff = 0, float outsideSeconds = 0.0f)
 	{
 		if (!caster || mapName.empty() || !caster->isPlayerOrCom())
 		{
@@ -151,7 +151,7 @@ public:
 			CCLOG("setTrapMap: ignored, a trap is already going on");
 			return;
 		}
-		for (const auto &arm : _arms)
+		for (const auto& arm : _arms)
 		{
 			if (arm.caster() == caster)
 				return; // already armed
@@ -169,10 +169,10 @@ public:
 		armed.windowLeft = kArmSeconds;
 
 		// Whoever it hit a moment ago counts too.
-		for (const auto &recent : _recent)
+		for (const auto& recent : _recent)
 		{
-			CharacterBase *hitter = recent.units.at(0);
-			CharacterBase *victim = recent.units.at(1);
+			CharacterBase* hitter = recent.units.at(0);
+			CharacterBase* victim = recent.units.at(1);
 			if (hitter == caster && canCatch(caster, victim) &&
 				std::find(armed.units.begin(), armed.units.end(), victim) == armed.units.end())
 			{
@@ -183,14 +183,14 @@ public:
 		}
 
 		CCLOG("setTrapMap: %s armed (%s), map '%s' style %d for %.1fs, %d caught so far",
-			  caster->getName().c_str(), banish ? "banish" : "trap", mapName.c_str(), style, armed.seconds,
-			  (int)armed.victimCount());
+			caster->getName().c_str(), banish ? "banish" : "trap", mapName.c_str(), style, armed.seconds,
+			(int)armed.victimCount());
 		_arms.push_back(armed);
 	}
 
 	// From CharacterBase::setDamage once a hit has landed: `caster` is whose attack it was
 	// (the attacker's owner), `victim` who was hit.
-	void onHit(CharacterBase *caster, CharacterBase *victim)
+	void onHit(CharacterBase* caster, CharacterBase* victim)
 	{
 		if (!caster || !victim || caster == victim || isActive())
 			return;
@@ -199,7 +199,7 @@ public:
 
 		remember(caster, victim);
 
-		for (auto &arm : _arms)
+		for (auto& arm : _arms)
 		{
 			if (arm.caster() != caster)
 				continue;
@@ -215,7 +215,7 @@ public:
 
 	// toggleTrapDimension: `who` goes into its own trap map if it is outside, out of it if it
 	// is inside.
-	TrapToggle toggleDimension(CharacterBase *who)
+	TrapToggle toggleDimension(CharacterBase* who)
 	{
 		if (!isActive() || !who || who != _caster)
 			return TrapToggle::None; // no trap of its own (another hero's cannot be entered)
@@ -236,7 +236,7 @@ public:
 	}
 
 	// setMonOnTrapped: one `monName` mon on each enemy caught inside, at its exact position.
-	void monOnTrapped(CharacterBase *executor, const string &monName)
+	void monOnTrapped(CharacterBase* executor, const string& monName)
 	{
 		if (!executor || monName.empty())
 			return;
@@ -252,9 +252,9 @@ public:
 		}
 
 		int spawnedCount = 0;
-		for (const auto &entry : _entries)
+		for (const auto& entry : _entries)
 		{
-			CharacterBase *enemy = entry.unit;
+			CharacterBase* enemy = entry.unit;
 			if (entry.kind != Kind::Victim || !stillValid(enemy) || enemy->_stageId != _stageId)
 				continue;
 			// Exactly where the enemy stands.
@@ -270,7 +270,7 @@ public:
 	// TODO(duels): only the normal-game half is coded. In Duels/Arcade this will do something
 	// else; the place for it is here, before the candidates are looked for. Meanwhile the
 	// allies there are benched (never pulled), so it finds nobody.
-	void pullAlly(CharacterBase *executor, const string &monName)
+	void pullAlly(CharacterBase* executor, const string& monName)
 	{
 		if (!executor)
 			return;
@@ -285,11 +285,11 @@ public:
 			return;
 		}
 
-		vector<CharacterBase *> candidates;
-		CCObject *obj = nullptr;
+		vector<CharacterBase*> candidates;
+		CCObject* obj = nullptr;
 		CCARRAY_FOREACH(_owner->getChildren(), obj)
 		{
-			auto unit = dynamic_cast<CharacterBase *>(obj);
+			auto unit = dynamic_cast<CharacterBase*>(obj);
 			if (unit && canPull(unit))
 				candidates.push_back(unit);
 		}
@@ -298,7 +298,7 @@ public:
 			CCLOG("setAllyEnter: no ally outside the trap map to pull in");
 			return;
 		}
-		CharacterBase *ally = candidates[rand() % candidates.size()];
+		CharacterBase* ally = candidates[rand() % candidates.size()];
 
 		// Where the command was used, now: a mon of the hero may be gone by the time the screen
 		// has faded.
@@ -308,13 +308,13 @@ public:
 
 		CCLOG("setAllyEnter: %s is pulled in", ally->getName().c_str());
 		_humanInvolved = ally == _owner->currentPlayer;
-		Vector<CharacterBase *> held; // keeps the ally alive while the screen fades
+		Vector<CharacterBase*> held; // keeps the ally alive while the screen fades
 		held.pushBack(ally);
 		run(_style, [this, held, monName, executorInside, executorPosition, executorFlipped]()
 			{
 				if (!isActive() || _phase != Phase::Active || !casterInPlay(_caster))
 					return;
-				CharacterBase *chosen = held.at(0);
+				CharacterBase* chosen = held.at(0);
 				if (canPull(chosen))
 					enterAlly(chosen, monName, executorInside, executorPosition, executorFlipped);
 			});
@@ -379,7 +379,7 @@ public:
 			CCLOG("setTrapMap: ending (%s)", _timer <= 0.0f ? "time is up" : outsideUp ? "the hero stayed outside too long" : casterGone() ? "the hero that made it is gone" : "no caught enemy is left");
 			_phase = Phase::Leaving;
 			_humanInvolved = _casterInside && _caster == _owner->currentPlayer;
-			for (const auto &entry : _entries)
+			for (const auto& entry : _entries)
 				_humanInvolved = _humanInvolved || entry.unit == _owner->currentPlayer;
 			run(_style, [this]()
 				{ eject(); });
@@ -391,7 +391,7 @@ public:
 	// its replacement should appear is where it was caught, on the battle's map (dynamic: around
 	// the hero that made the trap, where the caught are spat out; for the hero itself, the
 	// position matching where it fell on the trap map).
-	Vec2 onHeroDeath(CharacterBase *dead, const Vec2 &position)
+	Vec2 onHeroDeath(CharacterBase* dead, const Vec2& position)
 	{
 		if (!isActive())
 			return position;
@@ -407,7 +407,7 @@ public:
 		else
 		{
 			int spat = 0; // victims before it that eject() will spit out first
-			for (const auto &entry : _entries)
+			for (const auto& entry : _entries)
 			{
 				if (entry.unit == dead && entry.kind == Kind::Victim)
 				{
@@ -461,21 +461,21 @@ private:
 		float windowLeft = 0.0f;
 		// [0] is the hero that used the command, the rest are who it has caught. A Vector
 		// retains what it holds: a hero can be freed within the window (a duel death).
-		Vector<CharacterBase *> units;
+		Vector<CharacterBase*> units;
 
-		CharacterBase *caster() const { return units.at(0); }
+		CharacterBase* caster() const { return units.at(0); }
 		size_t victimCount() const { return units.size() - 1; }
 	};
 
 	struct Recent
 	{
-		Vector<CharacterBase *> units; // [0] hit [1]; retained
+		Vector<CharacterBase*> units; // [0] hit [1]; retained
 		float age = 0.0f;
 	};
 
-	void remember(CharacterBase *caster, CharacterBase *victim)
+	void remember(CharacterBase* caster, CharacterBase* victim)
 	{
-		for (auto &recent : _recent)
+		for (auto& recent : _recent)
 		{
 			if (recent.units.at(0) == caster && recent.units.at(1) == victim)
 			{
@@ -495,23 +495,23 @@ private:
 
 	struct Entry
 	{
-		CharacterBase *unit = nullptr; // retained while the trap lasts
+		CharacterBase* unit = nullptr; // retained while the trap lasts
 		Kind kind = Kind::Victim;
 		Vec2 position; // where it was on the battle's map
 	};
 
 	// An ally the hero that made the trap can pull in: a hero of its side, outside the trap map,
 	// alive, in play (not benched or hidden).
-	bool canPull(CharacterBase *ally) const
+	bool canPull(CharacterBase* ally) const
 	{
 		return _caster && ally != _caster && stillValid(ally) &&
-			   ally->isPlayerOrCom() && ally->getGroup() == _caster->getGroup() &&
-			   ally->_isVisable && !ally->_isBenched && !ally->_isArenaHusk &&
-			   ally->_stageId == _fromStageId && !isFollowerRole(ally);
+			ally->isPlayerOrCom() && ally->getGroup() == _caster->getGroup() &&
+			ally->_isVisable && !ally->_isBenched && !ally->_isArenaHusk &&
+			ally->_stageId == _fromStageId && !isFollowerRole(ally);
 	}
 
 	// `unit` is the hero that made the trap, or belongs to it (its mons and summons).
-	bool ownedByCaster(CharacterBase *unit) const
+	bool ownedByCaster(CharacterBase* unit) const
 	{
 		for (int depth = 0; unit && depth < 4; ++depth)
 		{
@@ -523,16 +523,16 @@ private:
 	}
 
 	// Moves `ally` (and what belongs to it) into the trap map and spawns the show mons.
-	void enterAlly(CharacterBase *ally, const string &monName, bool executorInside, const Vec2 &executorPosition, bool executorFlipped)
+	void enterAlly(CharacterBase* ally, const string& monName, bool executorInside, const Vec2& executorPosition, bool executorFlipped)
 	{
-		GameLayer &game = *_owner;
-		const Stage &stage = game.stageOf(_stageId);
+		GameLayer& game = *_owner;
+		const Stage& stage = game.stageOf(_stageId);
 
 		const Vec2 outsidePosition = ally->getPosition(); // where it stood on the battle's map
 		const bool outsideFlipped = ally->_isFlipped;
 
 		int pulled = 0;
-		for (const auto &entry : _entries)
+		for (const auto& entry : _entries)
 			pulled += entry.kind == Kind::Ally ? 1 : 0;
 
 		// It arrives at the unit that used the command; if that one is not inside the trap map,
@@ -545,16 +545,16 @@ private:
 		else
 			arrival = slotPosition(stage, ally->getGroup(), 1 + pulled);
 
-		std::unordered_map<CharacterBase *, Vec2> destinations;
+		std::unordered_map<CharacterBase*, Vec2> destinations;
 		destinations[ally] = arrival;
 		const auto followers = followersOf(_fromStageId, destinations); // before anything moves
 
 		addEntry(ally, Kind::Ally);
-		for (const auto &follower : followers)
+		for (const auto& follower : followers)
 			addEntry(follower.first, Kind::Follower);
 
 		place(ally, _stageId, arrival);
-		for (const auto &follower : followers)
+		for (const auto& follower : followers)
 			place(follower.first, _stageId, follower.second);
 
 		// The show: one mon where it left from, one where it arrives.
@@ -568,22 +568,22 @@ private:
 		CCLOG("setAllyEnter: %s is inside stage %d with %d followers", ally->getName().c_str(), _stageId, (int)followers.size());
 	}
 
-	bool canCatch(CharacterBase *caster, CharacterBase *victim) const
+	bool canCatch(CharacterBase* caster, CharacterBase* victim) const
 	{
 		return victim->isPlayerOrCom() &&
-			   victim->getGroup() != caster->getGroup() &&
-			   victim->getState() != State::DEAD &&
-			   victim->_isVisable && !victim->_isBenched && !victim->_isArenaHusk &&
-			   victim->_stageId == caster->_stageId;
+			victim->getGroup() != caster->getGroup() &&
+			victim->getState() != State::DEAD &&
+			victim->_isVisable && !victim->_isBenched && !victim->_isArenaHusk &&
+			victim->_stageId == caster->_stageId;
 	}
 
-	static bool isFollowerRole(CharacterBase *unit)
+	static bool isFollowerRole(CharacterBase* unit)
 	{
 		return unit->isClone() || unit->isKugutsu() || unit->isSummon() || unit->isMon();
 	}
 
 	// The spawn points of a duel-style map ("object" layer: 1-3 Konoha, 4-6 Akatsuki).
-	static Vec2 slotPosition(const Stage &stage, Group group, int index)
+	static Vec2 slotPosition(const Stage& stage, Group group, int index)
 	{
 		const int slot = (group == Group::Akatsuki ? MapPosCount : 0) + (index % MapPosCount);
 
@@ -593,9 +593,9 @@ private:
 			{
 				if (slot < (int)array->count())
 				{
-					auto dict = (CCDictionary *)array->objectAtIndex(slot);
-					const int x = ((CCString *)dict->objectForKey("x"))->intValue();
-					const int y = ((CCString *)dict->objectForKey("y"))->intValue();
+					auto dict = (CCDictionary*)array->objectAtIndex(slot);
+					const int x = ((CCString*)dict->objectForKey("x"))->intValue();
+					const int y = ((CCString*)dict->objectForKey("y"))->intValue();
 					return Vec2(stage.originX + x, y);
 				}
 			}
@@ -608,7 +608,7 @@ private:
 
 	// The playable x range of a stage in GameLayer coordinates: between the walls in an arena,
 	// the whole map otherwise.
-	std::pair<float, float> playableX(const Stage &stage) const
+	std::pair<float, float> playableX(const Stage& stage) const
 	{
 		if (stage.arena)
 		{
@@ -621,7 +621,7 @@ private:
 	// Dynamic mode: where `position` (on stage `from`) is on stage `to`, proportionally. The
 	// same fraction across the playable width and up the map height; equal maps give the same
 	// local coordinates, and the result is always inside the trap map's playable area.
-	Vec2 equivalentPosition(const Stage &from, const Stage &to, const Vec2 &position) const
+	Vec2 equivalentPosition(const Stage& from, const Stage& to, const Vec2& position) const
 	{
 		const auto fromX = playableX(from);
 		const auto toX = playableX(to);
@@ -637,7 +637,7 @@ private:
 	// Where a unit goes when it leaves the trap map: dynamic, and it is on the trap map: the
 	// matching position on the battle's map, from where it stands now (`current`). Otherwise
 	// (not dynamic, or it is not on the trap map any more) the position saved when it went in.
-	Vec2 exitPosition(const CharacterBase *unit, const Vec2 &current, const Vec2 &saved) const
+	Vec2 exitPosition(const CharacterBase* unit, const Vec2& current, const Vec2& saved) const
 	{
 		if (!_dynamic || unit->_stageId != _stageId)
 			return saved;
@@ -647,7 +647,7 @@ private:
 	// Dynamic: where the hero that made the trap will be on the battle's map once the trap is
 	// over (where it would come out if it is inside, where it stands if it is already outside).
 	// False if it is gone, dead, or not on the battle's map.
-	bool casterAnchor(Vec2 &anchor) const
+	bool casterAnchor(Vec2& anchor) const
 	{
 		if (!stillValid(_caster))
 			return false;
@@ -664,7 +664,7 @@ private:
 
 	// Dynamic: where the index-th caught enemy lands around `anchor`: alternating sides, each
 	// pair a step further out, kept inside the battle map's playable width.
-	Vec2 spitPosition(const Vec2 &anchor, int index) const
+	Vec2 spitPosition(const Vec2& anchor, int index) const
 	{
 		const float side = (index % 2 == 0) ? 1.0f : -1.0f;
 		const float x = anchor.x + side * (kSpitDistance + (index / 2) * kSpitStep);
@@ -672,24 +672,24 @@ private:
 		return Vec2((std::min)((std::max)(x, range.first), range.second), anchor.y);
 	}
 
-	bool humanIsAmong(const vector<CharacterBase *> &units) const
+	bool humanIsAmong(const vector<CharacterBase*>& units) const
 	{
 		return _owner->currentPlayer &&
-			   std::find(units.begin(), units.end(), _owner->currentPlayer) != units.end();
+			std::find(units.begin(), units.end(), _owner->currentPlayer) != units.end();
 	}
 
-	static bool stillValid(CharacterBase *unit)
+	static bool stillValid(CharacterBase* unit)
 	{
 		return unit && unit->getParent() && unit->getState() != State::DEAD;
 	}
 
 	// A hero that made the trap must still be in play: not benched meanwhile (Duels/Arcade).
-	static bool casterInPlay(CharacterBase *caster)
+	static bool casterInPlay(CharacterBase* caster)
 	{
 		return stillValid(caster) && !caster->_isBenched && caster->_isVisable;
 	}
 
-	void holdCaster(CharacterBase *caster)
+	void holdCaster(CharacterBase* caster)
 	{
 		releaseCaster();
 		_caster = caster;
@@ -710,7 +710,7 @@ private:
 	}
 
 	// An armed hero's window has closed: start the trap if anything was caught.
-	void begin(const Arm &arm)
+	void begin(const Arm& arm)
 	{
 		if (arm.victimCount() == 0)
 		{
@@ -749,7 +749,7 @@ private:
 		CCLOG("setTrapMap: starting (%s), map %s, %d caught", arm.banish ? "banish" : "trap", file.c_str(), (int)arm.victimCount());
 
 		// Those who move: the caught, and the hero that used it unless it banishes.
-		vector<CharacterBase *> involved;
+		vector<CharacterBase*> involved;
 		for (size_t i = arm.banish ? 1 : 0; i < arm.units.size(); ++i)
 			involved.push_back(arm.units.at(i));
 
@@ -799,16 +799,16 @@ private:
 	// stage `from`: each with where it goes, next to where its owner goes. A few passes, so that
 	// the summon of a summon is found too. Call it before the owners are moved: the offsets are
 	// taken from where they stand now.
-	vector<std::pair<CharacterBase *, Vec2>> followersOf(int from, const std::unordered_map<CharacterBase *, Vec2> &destinations)
+	vector<std::pair<CharacterBase*, Vec2>> followersOf(int from, const std::unordered_map<CharacterBase*, Vec2>& destinations)
 	{
-		vector<std::pair<CharacterBase *, Vec2>> found;
-		std::unordered_map<CharacterBase *, Vec2> placed = destinations;
+		vector<std::pair<CharacterBase*, Vec2>> found;
+		std::unordered_map<CharacterBase*, Vec2> placed = destinations;
 
-		vector<CharacterBase *> candidates;
-		CCObject *obj = nullptr;
+		vector<CharacterBase*> candidates;
+		CCObject* obj = nullptr;
 		CCARRAY_FOREACH(_owner->getChildren(), obj)
 		{
-			auto unit = dynamic_cast<CharacterBase *>(obj);
+			auto unit = dynamic_cast<CharacterBase*>(obj);
 			if (unit && unit->_stageId == from && isFollowerRole(unit) && !placed.count(unit))
 				candidates.push_back(unit);
 		}
@@ -841,22 +841,22 @@ private:
 		return found;
 	}
 
-	void enter(const Arm &arm, const string &file, bool arena)
+	void enter(const Arm& arm, const string& file, bool arena)
 	{
-		GameLayer &game = *_owner;
+		GameLayer& game = *_owner;
 
 		// Things may have changed during the transition.
-		CharacterBase *caster = arm.caster();
+		CharacterBase* caster = arm.caster();
 		if (!casterInPlay(caster))
 		{
 			CCLOG("setTrapMap: cancelled, the hero that used it is gone");
 			cancelPending();
 			return;
 		}
-		vector<CharacterBase *> victims;
+		vector<CharacterBase*> victims;
 		for (size_t i = 1; i < arm.units.size(); ++i)
 		{
-			CharacterBase *victim = arm.units.at(i);
+			CharacterBase* victim = arm.units.at(i);
 			if (stillValid(victim) && canCatch(caster, victim))
 				victims.push_back(victim);
 		}
@@ -867,7 +867,7 @@ private:
 			return;
 		}
 
-		Stage *stage = game.addStage(arm.name, file, arena);
+		Stage* stage = game.addStage(arm.name, file, arena);
 		if (!stage)
 		{
 			CCLOG("setTrapMap: map %s could not be loaded", file.c_str());
@@ -889,22 +889,22 @@ private:
 
 		// The caught, each on its own side's spawn points (dynamic: at the matching position
 		// on the trap map), and what belongs to them.
-		std::unordered_map<CharacterBase *, Vec2> destinations;
+		std::unordered_map<CharacterBase*, Vec2> destinations;
 		int next[2] = { 0, 0 };
 		for (auto victim : victims)
 		{
 			const int side = victim->getGroup() == Group::Akatsuki ? 1 : 0;
 			destinations[victim] = _dynamic
-									   ? equivalentPosition(game.stageOf(_fromStageId), *stage, victim->getPosition())
-									   : slotPosition(*stage, victim->getGroup(), next[side]++);
+				? equivalentPosition(game.stageOf(_fromStageId), *stage, victim->getPosition())
+				: slotPosition(*stage, victim->getGroup(), next[side]++);
 			addEntry(victim, Kind::Victim);
 		}
-		for (const auto &follower : followersOf(_fromStageId, destinations))
+		for (const auto& follower : followersOf(_fromStageId, destinations))
 		{
 			destinations[follower.first] = follower.second;
 			addEntry(follower.first, Kind::Follower);
 		}
-		for (const auto &entry : _entries)
+		for (const auto& entry : _entries)
 			place(entry.unit, stage->id, destinations[entry.unit]);
 
 		_phase = Phase::Active;
@@ -931,17 +931,17 @@ private:
 		{
 			_casterSaved = _caster->getPosition();
 			destination = _dynamic
-							  ? equivalentPosition(_owner->stageOf(_fromStageId), _owner->stageOf(_stageId), _casterSaved)
-							  : slotPosition(_owner->stageOf(_stageId), _caster->getGroup(), 0);
+				? equivalentPosition(_owner->stageOf(_fromStageId), _owner->stageOf(_stageId), _casterSaved)
+				: slotPosition(_owner->stageOf(_stageId), _caster->getGroup(), 0);
 		}
 
-		std::unordered_map<CharacterBase *, Vec2> owners;
+		std::unordered_map<CharacterBase*, Vec2> owners;
 		owners[_caster] = destination;
 		const auto followers = followersOf(_caster->_stageId, owners);
 
 		const int to = in ? _stageId : _fromStageId;
 		place(_caster, to, destination);
-		for (const auto &follower : followers)
+		for (const auto& follower : followers)
 			place(follower.first, to, follower.second);
 
 		_casterInside = in;
@@ -987,7 +987,7 @@ private:
 			_caster->endCBuff();
 	}
 
-	void addEntry(CharacterBase *unit, Kind kind)
+	void addEntry(CharacterBase* unit, Kind kind)
 	{
 		Entry entry;
 		entry.unit = unit;
@@ -1004,7 +1004,7 @@ private:
 	// All caught enemies are dead, or back at their base, or otherwise off the trap map.
 	bool noVictimLeft() const
 	{
-		for (const auto &entry : _entries)
+		for (const auto& entry : _entries)
 		{
 			if (entry.kind == Kind::Victim && stillValid(entry.unit) && entry.unit->_stageId == _stageId)
 				return false;
@@ -1017,17 +1017,17 @@ private:
 	// spot and the screen only fades in from black afterwards.
 	void eject(bool forced = false)
 	{
-		GameLayer &game = *_owner;
+		GameLayer& game = *_owner;
 
 		bool humanWasTrapped = false;
-		std::unordered_map<CharacterBase *, Vec2> restored;
-		std::unordered_map<CharacterBase *, Vec2> before; // where they stood on the trap map
+		std::unordered_map<CharacterBase*, Vec2> restored;
+		std::unordered_map<CharacterBase*, Vec2> before; // where they stood on the trap map
 
 		// Dynamic: where the hero that made the trap ends up; the caught are spat out around it.
 		Vec2 anchor;
 		const bool haveAnchor = _dynamic && casterAnchor(anchor);
 
-		for (const auto &entry : _entries)
+		for (const auto& entry : _entries)
 		{
 			if (entry.unit->getParent())
 				before[entry.unit] = entry.unit->getPosition();
@@ -1047,7 +1047,7 @@ private:
 		}
 
 		int spat = 0;
-		for (const auto &entry : _entries)
+		for (const auto& entry : _entries)
 		{
 			if (!entry.unit->getParent())
 				continue; // gone from the scene meanwhile
@@ -1079,10 +1079,10 @@ private:
 
 		// What is still on the trap map (summons, clones, projectiles) follows its owner back,
 		// or lands where the hero that made the trap ends up (not dynamic: where it went in).
-		CCObject *obj = nullptr;
+		CCObject* obj = nullptr;
 		CCARRAY_FOREACH(game.getChildren(), obj)
 		{
-			auto unit = dynamic_cast<CharacterBase *>(obj);
+			auto unit = dynamic_cast<CharacterBase*>(obj);
 			if (!unit || unit->_stageId != _stageId)
 				continue;
 
@@ -1116,7 +1116,7 @@ private:
 	// A caught enemy that comes out of the trap map is thrown into the air (AirHurt, then it falls
 	// into KnockDown), away from the hero that made the trap: a fair stun that keeps the caster
 	// safe. Armored / sticking / dead enemies are left alone, floatUP refuses them.
-	void stunReleased(CharacterBase *victim)
+	void stunReleased(CharacterBase* victim)
 	{
 		if (!victim->getParent() || victim->getState() == State::DEAD)
 			return;
@@ -1136,7 +1136,7 @@ private:
 		victim->airHurt(); // does nothing unless floatUP got it into the air
 	}
 
-	void place(CharacterBase *unit, int stageId, const Vec2 &position)
+	void place(CharacterBase* unit, int stageId, const Vec2& position)
 	{
 		unit->_stageId = stageId;
 		unit->setPosition(position);
@@ -1145,19 +1145,19 @@ private:
 
 	void releaseEntries()
 	{
-		for (auto &entry : _entries)
+		for (auto& entry : _entries)
 			entry.unit->release();
 		_entries.clear();
 	}
 
-	GameLayer *_owner;
+	GameLayer* _owner;
 
 	vector<Arm> _arms;
 	vector<Recent> _recent;
 
 	Phase _phase = Phase::Idle;
 	vector<Entry> _entries; // the caught and what belongs to them
-	CharacterBase *_caster = nullptr; // the hero that made the trap; retained while it lasts
+	CharacterBase* _caster = nullptr; // the hero that made the trap; retained while it lasts
 	bool _casterInside = false;
 	Vec2 _casterSaved; // where the hero that made the trap stood on the battle's map when it last went in
 	int _style = 0;

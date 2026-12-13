@@ -16,7 +16,7 @@ public:
 	void removeMode(const GameModeData &data);
 	void selectMode(GameMode mode);
 	// Goes on to the hero select screen for `mode` and initialises its handler.
-	void enterMode(GameMode mode);
+	static void enterMode(GameMode mode);
 
 	CREATE_FUNC(GameModeLayer);
 

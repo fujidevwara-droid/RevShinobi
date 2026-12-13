@@ -1,5 +1,6 @@
 #pragma once
 #include "cocos2d.h"
+#include <cstring>
 #include "../../../scripting/lua/cocos2dx_support/CCLuaEngine.h"
 #include "Utils/CCDeprecated.h"
 
@@ -120,6 +121,48 @@ static inline void removeSprites(const string &plistName)
 static inline SpriteFrame *getSpriteFrame(const string &name)
 {
 	return SpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(name.c_str());
+}
+
+/**
+ * Failsafe for per-character UI art ("<Char>_avator.png", "<Char>_skill1.png", "<Char>_rp.png", ...).
+ *
+ * A character without its own UI frames used to crash the game (Sprite::createWithSpriteFrameName
+ * asserts on a missing frame) or came up blank. This returns the frame name to use: the requested
+ * one if it exists, otherwise the same piece of art from Naruto ("Naruto_avator.png", ...).
+ * Names that are not per-character UI art, and names with no Naruto equivalent, come back unchanged.
+ */
+static inline string heroUIFrameName(const string &frameName)
+{
+	auto cache = SpriteFrameCache::sharedSpriteFrameCache();
+	if (cache->spriteFrameByName(frameName.c_str()))
+		return frameName;
+
+	static const char *kHeroUISuffixes[] = {
+		"_avator.png", "_select.png", "_half.png", "_font.png", "_small.png",
+		"_full.png", "_full2.png", "_rp.png", "_rpf.png", "_CutIn.png",
+		"_skill1.png", "_skill2.png", "_skill3.png", "_skill4.png", "_skill5.png",
+		"_label1.png", "_label2.png", "_label3.png", "_label4.png", "_label5.png"};
+
+	for (const char *suffix : kHeroUISuffixes)
+	{
+		const size_t n = strlen(suffix);
+		if (frameName.size() > n && frameName.compare(frameName.size() - n, n, suffix) == 0)
+		{
+			const string fallback = string("Naruto") + suffix;
+			if (cache->spriteFrameByName(fallback.c_str()))
+			{
+				CCLOG("UI art '%s' not found, using '%s'", frameName.c_str(), fallback.c_str());
+				return fallback;
+			}
+			break;
+		}
+	}
+	return frameName;
+}
+
+static inline SpriteFrame *getHeroUIFrame(const string &frameName)
+{
+	return getSpriteFrame(heroUIFrameName(frameName));
 }
 
 #if CC_TARGET_PLATFORM == CC_PLATFORM_WIN32 || CC_TARGET_PLATFORM == CC_PLATFORM_MAC
