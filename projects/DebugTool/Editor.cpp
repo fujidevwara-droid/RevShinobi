@@ -26,6 +26,8 @@ using std::min;
 #include <vector>
 
 #include "Assets.h"
+#include "PanelScroll.h"
+#include <set>
 #include "BarModes.h"
 #include "Editor.h"
 #include "HudModel.h"
@@ -136,6 +138,7 @@ struct ListRow
 	bool header = false;
 	int elem = -1;
 	std::wstring text;
+	std::string group; // headers: the group a click opens / closes
 };
 
 struct Geo
@@ -197,6 +200,9 @@ struct Editor
 	bool showGrid = true, showLabels = true, showAnchors = true, autoAnchor = false;
 	int selected = -1, hover = -1;
 	int listScroll = 0;
+	PanelScroll props;
+	int propsKey = -1;
+	std::set<std::string> collapsed; // closed groups of the element list
 	int hoverButton = BTN_NONE;
 
 	// drag state
@@ -892,11 +898,21 @@ gp::RectF panelRect() { return gp::RectF((float)g->cw - kPanelW, kTopBar, kPanel
 gp::RectF listRect()
 {
 	const gp::RectF p = panelRect();
-	const float h = std::max(100.0f, p.Height - 32.0f - kPropsH - 12.0f);
+	const float h = std::max(std::max(100.0f, p.Height * 0.3f), p.Height - 32.0f - kPropsH - 12.0f);
 	return gp::RectF(p.X + 8, p.Y + 30, p.Width - 16, h);
 }
 
-float propsTop() { return listRect().GetBottom() + 12.0f; }
+// The properties under the list scroll on their own.
+float propsTop()
+{
+	const gp::RectF p = panelRect();
+	const float top = listRect().GetBottom() + 6.0f;
+	float h = 40.0f;
+	if (g->selected >= 0)
+		h = g->layout.isCustom(g->selected) ? 356.0f : (g->layout.def(g->selected).kind == hud::Kind::Sprite ? 346.0f : 300.0f);
+	g->props.layout(gp::RectF(p.X, top, p.Width, p.GetBottom() - top), h + 6.0f);
+	return top + 6.0f - g->props.offset;
+}
 
 gp::RectF anchorCellRect(int i)
 {
@@ -957,9 +973,12 @@ std::vector<ListRow> buildRows()
 			lastGroup = d.group;
 			ListRow h;
 			h.header = true;
-			h.text = W(lastGroup);
+			h.group = lastGroup;
+			h.text = (g->collapsed.count(lastGroup) ? L"\u25B8 " : L"\u25BE ") + W(lastGroup);
 			rows.push_back(h);
 		}
+		if (g->collapsed.count(d.group))
+			continue;
 		ListRow r;
 		r.elem = e;
 		r.text = W(d.title) + (here ? L"" : L"  (not shown here)");
@@ -979,6 +998,7 @@ void ensureSelectedVisible()
 {
 	if (g->selected < 0)
 		return;
+	g->collapsed.erase(g->layout.def(g->selected).group); // never hide the selection
 	const auto rows = buildRows();
 	for (size_t i = 0; i < rows.size(); ++i)
 	{
@@ -1012,7 +1032,32 @@ void pushUndo()
 
 void positionControls();
 
+void positionControls();
+void syncEditValues();
+
+// Fills the number boxes, moves them with the scrolled properties and hides the ones scrolled out.
 void syncEdits()
+{
+	if (g->selected != g->propsKey)
+	{
+		g->propsKey = g->selected;
+		g->props.offset = 0.0f;
+	}
+	syncEditValues();
+	positionControls();
+	propsTop();
+	for (HWND h : { g->edX, g->edY, g->edScale, g->edZ, g->edRot, g->edAlpha })
+	{
+		RECT r;
+		if (!h || !GetWindowRect(h, &r))
+			continue;
+		MapWindowPoints(nullptr, g->hwnd, (POINT *)&r, 2);
+		if (!g->props.shows(gp::RectF((float)r.left, (float)r.top, (float)(r.right - r.left), (float)(r.bottom - r.top))))
+			ShowWindow(h, SW_HIDE);
+	}
+}
+
+void syncEditValues()
 {
 	g->syncing = true;
 	const bool any = g->selected >= 0;
@@ -1836,7 +1881,7 @@ void drawTopBar(gp::Graphics &gr)
 			 gp::StringAlignmentFar);
 }
 
-void drawPanel(gp::Graphics &gr)
+void drawPanelContent(gp::Graphics &gr)
 {
 	const gp::RectF p = panelRect();
 	gp::SolidBrush bg(C(32, 36, 44));
@@ -1890,8 +1935,9 @@ void drawPanel(gp::Graphics &gr)
 
 	// properties
 	const float top = propsTop();
+	gr.SetClip(g->props.view);
 	gp::Pen sep(C(255, 255, 255, 25), 1.0f);
-	gr.DrawLine(&sep, p.X + 8, top - 6, p.GetRight() - 8, top - 6);
+	gr.DrawLine(&sep, p.X + 8, g->props.view.Y, p.GetRight() - 8, g->props.view.Y);
 
 	if (g->selected < 0)
 	{
@@ -1984,6 +2030,13 @@ void drawPanel(gp::Graphics &gr)
 	}
 }
 
+void drawPanel(gp::Graphics &gr)
+{
+	drawPanelContent(gr);
+	gr.ResetClip();
+	g->props.draw(gr);
+}
+
 void drawPreviewStrip(gp::Graphics &gr)
 {
 	const gp::RectF s = previewStripRect();
@@ -2073,7 +2126,8 @@ int buttonAt(POINT p)
 			continue;
 		if ((b >= BTN_SPR_FLIPX && b <= BTN_SPR_FRAME) && (g->selected < 0 || !g->layout.isCustom(g->selected)))
 			continue;
-		if (inRect(buttonRect(b), p))
+		const bool inProps = buttonRect(b).X >= panelRect().X && buttonRect(b).Y != 7.0f; // not the top bar
+		if (inRect(buttonRect(b), p) && (!inProps || g->props.contains(p.x, p.y)))
 			return b;
 	}
 	return BTN_NONE;
@@ -2081,7 +2135,7 @@ int buttonAt(POINT p)
 
 int anchorCellAt(POINT p)
 {
-	if (g->selected < 0)
+	if (g->selected < 0 || !g->props.contains(p.x, p.y))
 		return -1;
 	for (int i = 0; i < 9; ++i)
 		if (inRect(anchorCellRect(i), p))
@@ -2803,8 +2857,18 @@ void onLButtonDown(POINT p)
 	{
 		const int row = (int)((p.y - lr.Y + (float)g->listScroll) / kRowH);
 		const auto rows = buildRows();
-		if (row >= 0 && row < (int)rows.size() && !rows[row].header)
-			select(rows[row].elem);
+		if (row >= 0 && row < (int)rows.size())
+		{
+			if (!rows[row].header)
+				select(rows[row].elem);
+			else
+			{
+				if (!g->collapsed.erase(rows[row].group))
+					g->collapsed.insert(rows[row].group);
+				clampListScroll();
+				redraw();
+			}
+		}
 		return;
 	}
 
@@ -3084,21 +3148,45 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 	case WM_SIZE:
 		g->cw = LOWORD(lParam);
 		g->ch = HIWORD(lParam);
-		positionControls();
+		syncEdits();
 		clampListScroll();
 		redraw();
 		return false;
 
 	case WM_LBUTTONDOWN:
+		if (g->props.onBar((short)LOWORD(lParam), (short)HIWORD(lParam)))
+		{
+			SetFocus(hwnd);
+			g->props.dragging = true;
+			g->props.dragTo((short)HIWORD(lParam));
+			SetCapture(hwnd);
+			syncEdits();
+			redraw();
+			return true;
+		}
 		onLButtonDown({ (LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam) });
 		return true;
 
 	case WM_MOUSEMOVE:
+		if (g->props.dragging)
+		{
+			g->props.dragTo((short)HIWORD(lParam));
+			syncEdits();
+			redraw();
+			return true;
+		}
 		onMouseMove({ (LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam) });
 		return true;
 
 	case WM_LBUTTONUP:
 	case WM_CAPTURECHANGED:
+		if (g->props.dragging)
+		{
+			g->props.dragging = false;
+			if (msg == WM_LBUTTONUP)
+				ReleaseCapture();
+			return true;
+		}
 		onLButtonUp();
 		return msg == WM_LBUTTONUP;
 
@@ -3110,6 +3198,13 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 		{
 			g->listScroll -= (int)((short)HIWORD(wParam) / 120.0f * kRowH * 3.0f);
 			clampListScroll();
+			redraw();
+		}
+		else if (g->props.contains(p.x, p.y))
+		{
+			SetFocus(hwnd);
+			g->props.wheel(wParam);
+			syncEdits();
 			redraw();
 		}
 		return true;

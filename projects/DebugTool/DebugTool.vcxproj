@@ -73,6 +73,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Editor.h" />
+    <ClInclude Include="PanelScroll.h" />
     <ClInclude Include="MainMenu.h" />
     <ClInclude Include="GameOverEditor.h" />
     <ClInclude Include="GameOverEdits.h" />

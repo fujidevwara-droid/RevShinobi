@@ -22,6 +22,7 @@ using std::min;
 #include "Assets.h"
 #include "GameOverEdits.h"
 #include "GameOverEditor.h"
+#include "PanelScroll.h"
 #include "Pickers.h"
 #include "SelectEdits.h" // isFrameImage()
 #include "SelectModel.h" // detectEol()
@@ -135,6 +136,8 @@ struct State
 	float dragA = 0, dragB = 0;
 
 	HWND ed[kBoxes] = {};
+	PanelScroll scroll;
+	int scrollKey = -1000; // what the panel shows; a change scrolls back to the top
 	WNDPROC oldEditProc = nullptr;
 
 	std::unique_ptr<gp::FontFamily> family;
@@ -737,17 +740,26 @@ int hitScene(int mx, int my)
 // ---------------------------------------------------------------------------------------
 
 gp::RectF panelRect() { return gp::RectF((float)g->cw - kPanelW - 8, kTopBar + 8, kPanelW, (float)g->ch - kTopBar - kStatusH - 16); }
-gp::RectF elemBox(int i) { const gp::RectF p = panelRect(); return gp::RectF(p.X + p.Width - 124, p.Y + 96.0f + i * 34.0f, 108, 24); }
+// The panel below its pinned header scrolls; content() is the panel moved up by the scroll offset.
+float contentHeight() { return customSel() ? 520.0f : (listSel() ? 626.0f : (partSel() ? 376.0f : 330.0f)); }
+gp::RectF content()
+{
+	gp::RectF p = panelRect();
+	g->scroll.layout(gp::RectF(p.X, p.Y + 82.0f, p.Width, p.Height - 82.0f), contentHeight() - 82.0f);
+	p.Y -= g->scroll.offset;
+	return p;
+}
+gp::RectF elemBox(int i) { const gp::RectF p = content(); return gp::RectF(p.X + p.Width - 124, p.Y + 96.0f + i * 34.0f, 108, 24); }
 // The team lists' row layout: five distances (i 0..4) and the gap between rows (i 5), below the part's hint.
 // slots 0-4: the distances; 5: the row background x (you / the enemies); 6: the allies' row background x; 7: the gap
 // between rows (its switch is a button on the left); 8: the button that copies it all to the other list
-gp::RectF rowBox(int i) { const gp::RectF p = panelRect(); return gp::RectF(p.X + p.Width - 124, p.Y + 366.0f + i * 28.0f, 108, 24); }
+gp::RectF rowBox(int i) { const gp::RectF p = content(); return gp::RectF(p.X + p.Width - 124, p.Y + 366.0f + i * 28.0f, 108, 24); }
 // where the edit box k (4..11) sits: its field is k - 4 in rowField()
 int rowSlotOfField(int f) { return f < 5 ? f : (f == 5 ? 7 : (f == 6 ? 5 : 6)); }
 
 gp::RectF buttonRect(int b)
 {
-	const gp::RectF p = panelRect();
+	const gp::RectF p = (b == BTN_PREV || b == BTN_NEXT) ? panelRect() : content();
 	switch (b)
 	{
 	case BTN_MODE: return gp::RectF(12, 8, 150, 32);
@@ -876,18 +888,8 @@ void drawTopBar(gp::Graphics &gr)
 	drawButton(gr, BTN_MENU, L"Main menu", true, false);
 }
 
-void drawPanel(gp::Graphics &gr)
+void drawPanelContent(gp::Graphics &gr, const gp::RectF &p)
 {
-	const gp::RectF p = panelRect();
-	gp::SolidBrush bg(C(30, 34, 46));
-	gp::Pen border(C(60, 68, 92), 1.0f);
-	gr.FillRectangle(&bg, p);
-	gr.DrawRectangle(&border, p);
-
-	drawButton(gr, BTN_PREV, L"< Previous", true, false);
-	drawButton(gr, BTN_NEXT, L"Next >", true, false);
-	drawText(gr, selectionName(), gp::RectF(p.X + 14, p.Y + 50, p.Width - 28, 28), g->fBold.get(), C(235, 238, 246));
-
 	if (!partSel() && !customSel())
 	{
 		drawText(gr, L"Click a part of the screen in the preview (or use Previous / Next).", gp::RectF(p.X + 14, p.Y + 84, p.Width - 28, 40), g->fSmall.get(), C(150, 160, 180));
@@ -954,6 +956,31 @@ void drawPanel(gp::Graphics &gr)
 		drawButton(gr, BTN_IMG_FILE, L"Image file...", true, false);
 		drawButton(gr, BTN_IMG_FRAME, L"Atlas frame...", g->atlasesOk, false);
 	}
+}
+
+void drawPanelBody(gp::Graphics &gr)
+{
+	const gp::RectF p = content();
+	gr.SetClip(g->scroll.view);
+	drawPanelContent(gr, p);
+	gr.ResetClip();
+	g->scroll.draw(gr);
+}
+
+void drawPanel(gp::Graphics &gr)
+{
+	const gp::RectF p = panelRect();
+	gp::SolidBrush bg(C(30, 34, 46));
+	gp::Pen border(C(60, 68, 92), 1.0f);
+	gr.FillRectangle(&bg, p);
+	gr.DrawRectangle(&border, p);
+
+	drawButton(gr, BTN_PREV, L"< Previous", true, false);
+	drawButton(gr, BTN_NEXT, L"Next >", true, false);
+	drawText(gr, selectionName(), gp::RectF(p.X + 14, p.Y + 50, p.Width - 28, 28), g->fBold.get(), C(235, 238, 246));
+
+	drawPanelBody(gr);
+
 }
 
 // The open dropdown list of the top bar: entry i of menu 0 (modes) or 1 (outcomes), under its button.
@@ -1051,8 +1078,17 @@ int rowField(const gov::Rows &r, int k) // k: 0..7 = kill, death, flog, gear, ge
 	return k == 0 ? r.kill : (k == 1 ? r.death : (k == 2 ? r.flog : (k == 3 ? r.gear : (k == 4 ? r.gearStep : (k == 5 ? r.gap : (k == 6 ? r.bg : r.bgAlly))))));
 }
 
+void positionControls();
+
 void syncEdits()
 {
+	const int key = g->selected * 4;
+	if (key != g->scrollKey)
+	{
+		g->scrollKey = key;
+		g->scroll.offset = 0.0f;
+	}
+	positionControls();
 	g->syncing = true;
 	for (int k = 0; k < kBoxes; ++k)
 	{
@@ -1076,7 +1112,7 @@ void syncEdits()
 			text = numText(k == 0 ? e.dx : (k == 1 ? e.dy : (k == 2 ? e.scale : (float)g->edits.effectiveZ(g->selected, g->mode, g->outcome))));
 		}
 		SetWindowTextW(h, text.c_str());
-		ShowWindow(h, boxVisible(k) ? SW_SHOW : SW_HIDE);
+		ShowWindow(h, boxVisible(k) && g->scroll.shows(k < 4 ? elemBox(k) : rowBox(rowSlotOfField(k - 4))) ? SW_SHOW : SW_HIDE);
 		EnableWindow(h, boxEnabled(k) ? TRUE : FALSE);
 	}
 	g->syncing = false;
@@ -1538,7 +1574,7 @@ void editCustom(void (*change)(gov::CustomSprite &, int), int arg)
 int buttonAt(int x, int y)
 {
 	for (int b = 0; b < BTN_COUNT; ++b)
-		if (buttonActive(b) && buttonRect(b).Contains((float)x, (float)y))
+		if (buttonActive(b) && buttonRect(b).Contains((float)x, (float)y) && (b < BTN_IMG_FILE || g->scroll.contains(x, y)))
 			return b;
 	return -1;
 }
@@ -1827,12 +1863,32 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 	case WM_SIZE:
 		g->cw = LOWORD(lParam);
 		g->ch = HIWORD(lParam);
-		positionControls();
+		syncEdits();
 		redraw();
 		return false;
+	case WM_MOUSEWHEEL:
+	{
+		POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+		ScreenToClient(hwnd, &pt);
+		if (g->scroll.contains(pt.x, pt.y))
+		{
+			SetFocus(hwnd); // commits a number being typed
+			g->scroll.wheel(wParam);
+			syncEdits();
+			redraw();
+		}
+		return true;
+	}
 	case WM_MOUSEMOVE:
 	{
 		const int x = (short)LOWORD(lParam), y = (short)HIWORD(lParam);
+		if (g->scroll.dragging)
+		{
+			g->scroll.dragTo(y);
+			syncEdits();
+			redraw();
+			return true;
+		}
 		if (g->dragging)
 		{
 			const View vw = viewOf();
@@ -1864,6 +1920,15 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 	{
 		SetFocus(hwnd); // takes the focus out of a number box: it commits its value first
 		const int x = (short)LOWORD(lParam), y = (short)HIWORD(lParam);
+		if (g->scroll.onBar(x, y))
+		{
+			g->scroll.dragging = true;
+			g->scroll.dragTo(y);
+			SetCapture(hwnd);
+			syncEdits();
+			redraw();
+			return true;
+		}
 		if (g->menuOpen >= 0)
 		{
 			// a click while a dropdown is open picks an entry or just closes it (a click on the other dropdown opens that one)
@@ -1908,6 +1973,12 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 		return true;
 	}
 	case WM_LBUTTONUP:
+		if (g->scroll.dragging)
+		{
+			g->scroll.dragging = false;
+			ReleaseCapture();
+			return true;
+		}
 		if (g->dragging)
 		{
 			g->dragging = false;

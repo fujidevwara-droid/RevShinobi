@@ -20,6 +20,7 @@ using std::min;
 #include <vector>
 
 #include "Assets.h"
+#include "PanelScroll.h"
 #include "Pickers.h"
 #include "SelectEdits.h"
 #include "SelectEditor.h"
@@ -160,6 +161,8 @@ struct State
 	float dragA = 0, dragB = 0; // the two values being moved when the drag started
 
 	HWND ed[kBoxes] = {};
+	PanelScroll scroll;
+	int scrollKey = -1000; // what the panel shows; a change scrolls back to the top
 	WNDPROC oldEditProc = nullptr;
 
 	std::unique_ptr<gp::FontFamily> family;
@@ -679,13 +682,24 @@ int hitScene(int mx, int my)
 // ---------------------------------------------------------------------------------------
 
 gp::RectF panelRect() { return gp::RectF((float)g->cw - kPanelW - 8, kTopBar + 8, kPanelW, (float)g->ch - kTopBar - kStatusH - 16); }
+bool partSel();
+bool customSel();
+// The panel below its pinned header scrolls; content() is the panel moved up by the scroll offset.
+float contentHeight() { return g->tab == 0 ? 510.0f : (customSel() ? 448.0f : (partSel() ? 362.0f : 200.0f)); }
+gp::RectF content()
+{
+	gp::RectF p = panelRect();
+	g->scroll.layout(gp::RectF(p.X, p.Y + 46.0f, p.Width, p.Height - 46.0f), contentHeight() - 46.0f);
+	p.Y -= g->scroll.offset;
+	return p;
+}
 
-gp::RectF gridBox(int i) { const gp::RectF p = panelRect(); return gp::RectF(p.X + p.Width - 124, p.Y + 52.0f + i * 34.0f, 108, 24); }
-gp::RectF elemBox(int i) { const gp::RectF p = panelRect(); return gp::RectF(p.X + p.Width - 124, p.Y + 130.0f + i * 34.0f, 108, 24); }
+gp::RectF gridBox(int i) { const gp::RectF p = content(); return gp::RectF(p.X + p.Width - 124, p.Y + 52.0f + i * 34.0f, 108, 24); }
+gp::RectF elemBox(int i) { const gp::RectF p = content(); return gp::RectF(p.X + p.Width - 124, p.Y + 130.0f + i * 34.0f, 108, 24); }
 
 gp::RectF buttonRect(int b)
 {
-	const gp::RectF p = panelRect();
+	const gp::RectF p = (b == BTN_TAB_GRID || b == BTN_TAB_ELEM) ? panelRect() : content();
 	switch (b)
 	{
 	case BTN_MODE0: return gp::RectF(12, 8, 84, 32);
@@ -885,10 +899,14 @@ void drawPanel(gp::Graphics &gr)
 	gr.DrawRectangle(&border, p);
 	drawButton(gr, BTN_TAB_GRID, std::wstring(L"Grid - ") + modeName(g->mode), true, g->tab == 0);
 	drawButton(gr, BTN_TAB_ELEM, L"Parts / sprites", true, g->tab == 1);
+	const gp::RectF c = content();
+	gr.SetClip(g->scroll.view);
 	if (g->tab == 0)
-		drawGridTab(gr, p);
+		drawGridTab(gr, c);
 	else
-		drawElemTab(gr, p);
+		drawElemTab(gr, c);
+	gr.ResetClip();
+	g->scroll.draw(gr);
 }
 
 void paint()
@@ -948,15 +966,24 @@ bool elemBoxEnabled(int i)
 	return i == 3 ? d.zEditable : (i <= 1 ? d.movable : false);
 }
 
+void positionControls();
+
 void syncEdits()
 {
+	const int key = g->selected * 4 + g->tab;
+	if (key != g->scrollKey)
+	{
+		g->scrollKey = key;
+		g->scroll.offset = 0.0f;
+	}
+	positionControls();
 	g->syncing = true;
 	const sel::Grid &gd = g->grid.get(g->mode);
 	for (int i = 0; i < 8; ++i)
 		if (g->ed[i])
 		{
 			SetWindowTextW(g->ed[i], numText(getField(gd, i)).c_str());
-			ShowWindow(g->ed[i], g->tab == 0 ? SW_SHOW : SW_HIDE);
+			ShowWindow(g->ed[i], g->tab == 0 && g->scroll.shows(gridBox(i)) ? SW_SHOW : SW_HIDE);
 		}
 
 	for (int k = 0; k < 4; ++k)
@@ -976,7 +1003,7 @@ void syncEdits()
 			text = numText(k == 0 ? e.dx : (k == 1 ? e.dy : (k == 2 ? 1.0f : (float)g->edits.effectiveZ(g->selected, g->mode))));
 		}
 		SetWindowTextW(h, text.c_str());
-		ShowWindow(h, elemBoxVisible(k) ? SW_SHOW : SW_HIDE);
+		ShowWindow(h, elemBoxVisible(k) && g->scroll.shows(elemBox(k)) ? SW_SHOW : SW_HIDE);
 		EnableWindow(h, elemBoxEnabled(k) ? TRUE : FALSE);
 	}
 	g->syncing = false;
@@ -1464,7 +1491,7 @@ void setSelectionPos(float a, float b)
 int buttonAt(int x, int y)
 {
 	for (int b = 0; b < BTN_COUNT; ++b)
-		if (buttonActive(b) && buttonRect(b).Contains((float)x, (float)y))
+		if (buttonActive(b) && buttonRect(b).Contains((float)x, (float)y) && (b < BTN_RESET || g->scroll.contains(x, y)))
 			return b;
 	return -1;
 }
@@ -1625,12 +1652,32 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 	case WM_SIZE:
 		g->cw = LOWORD(lParam);
 		g->ch = HIWORD(lParam);
-		positionControls();
+		syncEdits();
 		redraw();
 		return false;
+	case WM_MOUSEWHEEL:
+	{
+		POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+		ScreenToClient(hwnd, &pt);
+		if (g->scroll.contains(pt.x, pt.y))
+		{
+			SetFocus(hwnd); // commits a number being typed
+			g->scroll.wheel(wParam);
+			syncEdits();
+			redraw();
+		}
+		return true;
+	}
 	case WM_MOUSEMOVE:
 	{
 		const int x = (short)LOWORD(lParam), y = (short)HIWORD(lParam);
+		if (g->scroll.dragging)
+		{
+			g->scroll.dragTo(y);
+			syncEdits();
+			redraw();
+			return true;
+		}
 		if (g->dragging)
 		{
 			const View vw = viewOf();
@@ -1652,6 +1699,15 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 	{
 		SetFocus(hwnd); // takes the focus out of a number box: it commits its value first
 		const int x = (short)LOWORD(lParam), y = (short)HIWORD(lParam);
+		if (g->scroll.onBar(x, y))
+		{
+			g->scroll.dragging = true;
+			g->scroll.dragTo(y);
+			SetCapture(hwnd);
+			syncEdits();
+			redraw();
+			return true;
+		}
 		const int b = buttonAt(x, y);
 		if (b >= 0)
 		{
@@ -1676,6 +1732,12 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 		return true;
 	}
 	case WM_LBUTTONUP:
+		if (g->scroll.dragging)
+		{
+			g->scroll.dragging = false;
+			ReleaseCapture();
+			return true;
+		}
 		if (g->dragging)
 		{
 			g->dragging = false;
