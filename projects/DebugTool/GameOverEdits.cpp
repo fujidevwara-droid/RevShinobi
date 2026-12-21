@@ -34,8 +34,6 @@ const std::vector<PartDef> &parts()
 		{ "coin_reward", "Coin reward text", "", 7, false, true, false, true },
 		{ "rank", "Rank", "", 7, false, true, false, true },
 		{ "version", "Version text", "", 5, false, true, false, true },
-		{ "close_btn", "Close button", "", 7, false, true, false, false },
-		{ "start_btn", "Next stage button (Arcade)", "", 7, false, true, true, true },
 	};
 	return v;
 }
@@ -215,6 +213,9 @@ void EditSet::copyLayout(Mode fromMode, Outcome fromOutcome, Mode toMode, Outcom
 	}
 	for (CustomSprite &c : custom_)
 	{
+		// a sprite the source does not show has no meaningful placement to copy
+		if (!c.inMode[(int)fromMode] || !c.onOutcome[(int)fromOutcome])
+			continue;
 		c.at(toMode, toOutcome) = c.at(fromMode, fromOutcome);
 		// A sprite shown in the source has to be shown in the target too, or the copy would not be seen. The
 		// switches belong to the whole sprite (not to one mode + outcome), so this can also show it elsewhere.
@@ -399,6 +400,8 @@ bool EditSet::parse(const std::string &fileText, std::vector<std::string> &warni
 	{
 		const std::smatch &m = *it;
 		const int p = partIndex(m[1]);
+		if (p < 0 && (m[1] == "close_btn" || m[1] == "start_btn"))
+			continue; // replaced by the exit / continue button sprites
 		if (p < 0)
 		{
 			warnings.push_back("GAMEOVERLAYOUT block: unknown part '" + m[1].str() + "' was dropped.");

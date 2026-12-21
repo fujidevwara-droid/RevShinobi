@@ -178,6 +178,10 @@ bool isCustom(int s) { return s >= partCount() && s < partCount() + g->edits.cus
 int customIndex(int s) { return s - partCount(); }
 bool partSel() { return isPart(g->selected); }
 bool customSel() { return isCustom(g->selected); }
+std::string customName() { return customSel() ? g->edits.custom(customIndex(g->selected)).name : std::string(); }
+bool buttonSpriteSel() { return gov::isButtonSprite(customName()); }
+bool allySpriteSel() { return gov::isAllySprite(customName()); }
+bool requiredSel() { return gov::isRequiredSprite(customName()); }
 bool listSel() { return partSel() && gov::partIsList(g->selected); }
 bool allyListSel() { return listSel() && std::string(gov::parts()[g->selected].id) == "ally_list"; }
 
@@ -488,11 +492,6 @@ std::vector<Item> buildScene()
 
 	v.push_back(label("version", "v1.0", 9, 0xFFFFFFFF, 0.5f, 0.5f, rx + 94, rBottom + 6));
 
-	// the buttons are centred on the point the code puts their (otherwise empty) menu at
-	v.push_back(sprite("close_btn", firstFrame("close_btn1.png"), 0.5f, 0.5f, rRight - 12, ry + 6 + rh / 2 - 18));
-	if (mode == gov::Mode::Arcade)
-		v.push_back(sprite("start_btn", firstFrame("start_btn.png|yes_btn1.png"), 0.5f, 0.5f, rRight - 12, ry + 6 - rh / 2 + 12));
-
 	// the two lists: three sample heroes each (the game scrolls a team with more), rows measured from the window.
 	// Distances inside a row and the gap between rows are the editor's per list and mode.
 	const float listX = rLeft + 2;
@@ -582,6 +581,18 @@ std::vector<Item> buildScene()
 		it.scale = pl.scale;
 		it.flipX = pl.flipX;
 		it.flipY = pl.flipY;
+		// what the game builds itself ignores the table's image (buttons) and flips
+		if (gov::isButtonSprite(c.name))
+		{
+			it.image = "#" + c.name + ".png";
+			it.flipX = it.flipY = false;
+			// faded in the preview: the game never builds Select on an Arcade victory
+			it.hidden = c.name == "select_btn" && mode == gov::Mode::Arcade && g->outcome == gov::Outcome::Victory;
+		}
+		else if (gov::isAllySprite(c.name))
+		{
+			it.flipY = false;
+		}
 		it.x = W_ * anchorFracX(pl.anchor) + pl.x;
 		it.y = H_ * anchorFracY(pl.anchor) + pl.y;
 		v.push_back(it);
@@ -799,6 +810,10 @@ bool buttonActive(int b)
 		return g->selected == kNone;
 	if (b == BTN_COPY_MODE)
 		return g->selected == kNone && (g->mode == gov::Mode::Duel || g->mode == gov::Mode::Arcade);
+	if (b == BTN_FLIPX || b == BTN_FLIPY)
+		return customSel() && !buttonSpriteSel() && !allySpriteSel();
+	if ((b >= BTN_SHOW0 && b <= BTN_SHOW_LOSE) || b == BTN_DELETE)
+		return customSel() && !requiredSel();
 	return customSel(); // anchor, flips, modes, delete, same everywhere
 }
 
@@ -840,8 +855,6 @@ const wchar_t *followHint(const char *id)
 		return L"The game shows the image that fits the score; use the Rank button in the top bar to preview the others.";
 	if (s == "hero_half")
 		return L"The portrait of the hero you played (the preview shows a sample).";
-	if (s == "start_btn")
-		return L"Only in Arcade, after a match.";
 	if (s == "coin_bg" || s == "coin_ad" || s == "coin_extra" || s == "coin_reward")
 		return L"Not shown by the game in 4 vs 4.";
 	return L"";
@@ -902,13 +915,13 @@ void drawPanel(gp::Graphics &gr)
 		drawText(gr, (gov::isFrameImage(c.image) ? L"Atlas frame: " : L"Image file: ") + W(c.image), gp::RectF(p.X + 14, p.Y + 234, p.Width - 28, 22), g->fSmall.get(), C(130, 140, 160));
 		const gov::Placement &pl = c.at(g->mode, g->outcome);
 		drawButton(gr, BTN_ANCHOR, std::wstring(L"Measured from: ") + W(hud::anchorName(pl.anchor)), true, false);
-		drawButton(gr, BTN_FLIPX, pl.flipX ? L"Flip X *" : L"Flip X", true, pl.flipX);
-		drawButton(gr, BTN_FLIPY, pl.flipY ? L"Flip Y *" : L"Flip Y", true, pl.flipY);
+		drawButton(gr, BTN_FLIPX, pl.flipX ? L"Flip X *" : L"Flip X", buttonActive(BTN_FLIPX), pl.flipX);
+		drawButton(gr, BTN_FLIPY, pl.flipY ? L"Flip Y *" : L"Flip Y", buttonActive(BTN_FLIPY), pl.flipY);
 		for (int u = 0; u < gov::kModeCount; ++u)
-			drawButton(gr, BTN_SHOW0 + u, modeName(kUiModes[u]), true, c.inMode[(int)kUiModes[u]]);
-		drawButton(gr, BTN_SHOW_WIN, L"Victory", true, c.onOutcome[0]);
-		drawButton(gr, BTN_SHOW_LOSE, L"Defeat", true, c.onOutcome[1]);
-		drawButton(gr, BTN_DELETE, L"Delete sprite", true, false);
+			drawButton(gr, BTN_SHOW0 + u, modeName(kUiModes[u]), !requiredSel(), c.inMode[(int)kUiModes[u]]);
+		drawButton(gr, BTN_SHOW_WIN, L"Victory", !requiredSel(), c.onOutcome[0]);
+		drawButton(gr, BTN_SHOW_LOSE, L"Defeat", !requiredSel(), c.onOutcome[1]);
+		drawButton(gr, BTN_DELETE, L"Delete sprite", !requiredSel(), false);
 		drawButton(gr, BTN_PLACE_ALL, L"Same in every mode", true, false);
 		drawText(gr, L"Position, scale, order and flips are kept per mode and outcome. Measured from a corner / edge / the centre of the screen, Y up.", gp::RectF(p.X + 14, p.Y + 470, p.Width - 28, 40), g->fSmall.get(), C(130, 140, 160));
 	}
@@ -1028,6 +1041,8 @@ bool boxEnabled(int i)
 {
 	if (i == 9)
 		return listSel() && g->edits.part(g->selected, g->mode, g->outcome).rows.hasGap;
+	if (i == 3 && allySpriteSel())
+		return false;
 	return boxVisible(i);
 }
 
@@ -1099,7 +1114,8 @@ void commitEdits()
 		pl.x = boxValue(0, pl.x);
 		pl.y = boxValue(1, pl.y);
 		pl.scale = boxValue(2, pl.scale);
-		pl.z = (int)std::lround(boxValue(3, (float)pl.z));
+		if (!allySpriteSel()) // the game finds the two portraits by their z
+			pl.z = (int)std::lround(boxValue(3, (float)pl.z));
 		g->edits.setCustom(ci, c);
 	}
 	else if (partSel())
@@ -1498,7 +1514,7 @@ void addSprite(bool frame)
 
 void deleteSprite()
 {
-	if (!customSel())
+	if (!customSel() || requiredSel()) // also reached by the Delete key
 		return;
 	g->edits.removeCustom(customIndex(g->selected));
 	select(kNone);
@@ -1626,7 +1642,7 @@ void onButton(int b)
 		{
 			g->edits.copyMode(g->outcome, g->mode, other);
 			setStatus(std::wstring(L"The ") + outName + L" layout of " + modeName(other) + L" now matches " + modeName(g->mode) +
-					  L", sprites you added included. The next stage button (Arcade only) was left as it was.");
+					  L", sprites you added included.");
 		}
 	}
 	else if (b == BTN_ADD_IMAGE)

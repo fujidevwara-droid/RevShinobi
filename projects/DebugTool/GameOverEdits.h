@@ -194,6 +194,13 @@ private:
 	std::vector<CustomSprite> custom_;
 };
 
+// Sprites GameOver.cpp builds itself and finds by name (see isActionButtonSprite() / isAllyPortraitSprite()).
+// A button's art is always "<name>.png" from the atlases; an ally portrait is found by its z (5 front, 4 back).
+inline bool isButtonSprite(const std::string &n) { return n == "exit_btn" || n == "select_btn" || n == "gamemode_btn" || n == "continue_btn"; }
+inline bool isAllySprite(const std::string &n) { return n == "Asuma_half"; }
+// The ways off the screen: never deleted or switched off. Continue is Arcade only, so it stays editable.
+inline bool isRequiredSprite(const std::string &n) { return isButtonSprite(n) && n != "continue_btn"; }
+
 // "#frame.png" or a relative image path the generated code can carry.
 bool validImage(const std::string &image);
 inline bool isFrameImage(const std::string &image) { return !image.empty() && image[0] == '#'; }

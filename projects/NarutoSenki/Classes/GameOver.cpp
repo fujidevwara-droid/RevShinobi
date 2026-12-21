@@ -21,7 +21,7 @@
 // edit result_bg mode=Duels outcome=Defeat dx=0 dy=10 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
 // edit result_bg mode=Arcade outcome=Defeat dx=0 dy=10 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
 // edit hero_half mode=Normal outcome=Victory dx=-131 dy=2 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
-// edit hero_half mode=Duels outcome=Victory dx=-184 dy=1 z=6 image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit hero_half mode=Duels outcome=Victory dx=-303 dy=2 z=6 image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
 // edit hero_half mode=Arcade outcome=Victory dx=-303 dy=2 z=6 image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
 // edit hero_half mode=OneVsOne outcome=Victory dx=-299 dy=2 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
 // edit hero_half mode=Normal outcome=Defeat dx=-131 dy=2 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
@@ -116,6 +116,16 @@
 // edit version mode=Duels outcome=Defeat dx=0 dy=0 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=1
 // edit version mode=Arcade outcome=Defeat dx=0 dy=0 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=1
 // edit version mode=OneVsOne outcome=Defeat dx=0 dy=0 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=1
+// edit close_btn mode=Normal outcome=Victory dx=-7 dy=100 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit close_btn mode=Duels outcome=Victory dx=-5 dy=139 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit close_btn mode=Arcade outcome=Victory dx=-5 dy=139 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit close_btn mode=OneVsOne outcome=Victory dx=-25 dy=94 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit close_btn mode=Normal outcome=Defeat dx=-7 dy=100 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit close_btn mode=Duels outcome=Defeat dx=-5 dy=139 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit close_btn mode=Arcade outcome=Defeat dx=-67 dy=116 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit close_btn mode=OneVsOne outcome=Defeat dx=-25 dy=94 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=0
+// edit start_btn mode=Arcade outcome=Victory dx=19 dy=-119 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=1
+// edit start_btn mode=Arcade outcome=Defeat dx=19 dy=-119 z=- image=- scale=1 rows=44,24,26,22,19,-,1,1 hidden=1
 // sprite Custom1 name=victorystatus_bg image=#victorystatus_bg.png modes=1001 outcomes=11 anchor=MiddleCenter x=200 y=13 scale=1 z=5 flipx=0 flipy=0
 // place Custom1 mode=Duels outcome=Victory anchor=MiddleCenter x=0 y=0 scale=1 z=100 flipx=0 flipy=0
 // place Custom1 mode=Arcade outcome=Victory anchor=MiddleCenter x=0 y=0 scale=1 z=100 flipx=0 flipy=0
@@ -162,12 +172,12 @@
 // place Custom7 mode=Arcade outcome=Defeat anchor=MiddleCenter x=68 y=-101 scale=1 z=100 flipx=0 flipy=0
 // place Custom7 mode=OneVsOne outcome=Defeat anchor=MiddleCenter x=188 y=-83 scale=1 z=100 flipx=0 flipy=0
 // sprite Custom8 name=Asuma_half image=#Asuma_half.png modes=0110 outcomes=11 anchor=MiddleCenter x=0 y=0 scale=1 z=100 flipx=0 flipy=0
-// place Custom8 mode=Duels outcome=Victory anchor=MiddleCenter x=-157 y=-4 scale=0.9 z=5 flipx=0 flipy=0
+// place Custom8 mode=Duels outcome=Victory anchor=MiddleCenter x=-48 y=-4 scale=0.9 z=5 flipx=0 flipy=0
 // place Custom8 mode=Arcade outcome=Victory anchor=MiddleCenter x=-48 y=-4 scale=0.9 z=5 flipx=0 flipy=0
 // place Custom8 mode=Duels outcome=Defeat anchor=MiddleCenter x=-48 y=-4 scale=0.9 z=5 flipx=0 flipy=0
 // place Custom8 mode=Arcade outcome=Defeat anchor=MiddleCenter x=60 y=-8 scale=0.85 z=4 flipx=0 flipy=0
 // sprite Custom9 name=Asuma_half image=#Asuma_half.png modes=0110 outcomes=11 anchor=MiddleCenter x=0 y=0 scale=1 z=100 flipx=0 flipy=0
-// place Custom9 mode=Duels outcome=Victory anchor=MiddleCenter x=86 y=-4 scale=0.9 z=4 flipx=0 flipy=0
+// place Custom9 mode=Duels outcome=Victory anchor=MiddleCenter x=38 y=-9 scale=0.85 z=4 flipx=0 flipy=0
 // place Custom9 mode=Arcade outcome=Victory anchor=MiddleCenter x=38 y=-9 scale=0.85 z=4 flipx=0 flipy=0
 // place Custom9 mode=Duels outcome=Defeat anchor=MiddleCenter x=38 y=-9 scale=0.85 z=4 flipx=0 flipy=0
 // place Custom9 mode=Arcade outcome=Defeat anchor=MiddleCenter x=-36 y=-4 scale=0.9 z=5 flipx=0 flipy=0
@@ -207,7 +217,7 @@ static const Edit kEdits[] = {
 	{ "result_bg", 1, 1, 0.0f, 10.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "result_bg", 2, 1, 0.0f, 10.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "hero_half", 0, 0, -131.0f, 2.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
-	{ "hero_half", 1, 0, -184.0f, 1.0f, 1.0f, true, 6, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "hero_half", 1, 0, -303.0f, 2.0f, 1.0f, true, 6, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "hero_half", 2, 0, -303.0f, 2.0f, 1.0f, true, 6, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "hero_half", 3, 0, -299.0f, 2.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "hero_half", 0, 1, -131.0f, 2.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
@@ -286,14 +296,14 @@ static const Edit kEdits[] = {
 	{ "coin_reward", 1, 1, 56.0f, 5.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "coin_reward", 2, 1, 58.0f, 2.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "coin_reward", 3, 1, 56.0f, 5.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
-	{ "rank", 0, 0, -17.0f, 45.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "rank", 0, 0, -17.0f, 45.0f, 1.0f, false, 7, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "rank", 1, 0, -14.0f, 53.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "rank", 2, 0, -14.0f, 53.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
 	{ "rank", 3, 0, -458.0f, -70.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
-	{ "rank", 0, 1, -17.0f, 45.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
-	{ "rank", 1, 1, -14.0f, 53.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
+	{ "rank", 0, 1, -17.0f, 45.0f, 1.0f, false, 7, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
+	{ "rank", 1, 1, -14.0f, 53.0f, 1.0f, false, 7, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
 	{ "rank", 2, 1, -6.0f, 15.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
-	{ "rank", 3, 1, -458.0f, -70.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
+	{ "rank", 3, 1, -458.0f, -70.0f, 1.0f, false, 7, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
 	{ "version", 0, 0, 195.0f, -63.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
 	{ "version", 1, 0, 0.0f, 0.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
 	{ "version", 2, 0, 0.0f, 0.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
@@ -302,6 +312,16 @@ static const Edit kEdits[] = {
 	{ "version", 1, 1, 0.0f, 0.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
 	{ "version", 2, 1, 0.0f, 0.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
 	{ "version", 3, 1, 0.0f, 0.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
+	{ "close_btn", 0, 0, -7.0f, 100.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "close_btn", 1, 0, -5.0f, 139.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "close_btn", 2, 0, -5.0f, 139.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "close_btn", 3, 0, -25.0f, 94.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "close_btn", 0, 1, -7.0f, 100.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "close_btn", 1, 1, -5.0f, 139.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "close_btn", 2, 1, -67.0f, 116.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "close_btn", 3, 1, -25.0f, 94.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false },
+	{ "start_btn", 2, 0, 19.0f, -119.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
+	{ "start_btn", 2, 1, 19.0f, -119.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, true },
 	{ nullptr, 0, 0, 0.0f, 0.0f, 1.0f, false, 0, "", 44, 24, 26, 22, 19, false, 1, 1, 1, false } // end of the table
 };
 
@@ -354,11 +374,11 @@ static const Sprite kSprites[] = {
 	{ "select_btn", "#select_btn.png", 1, 1, 0.5f, 0.5f, 189.0f, -75.0f, 1.0f, 100, false, false },
 	{ "select_btn", "#select_btn.png", 2, 1, 0.5f, 0.5f, 68.0f, -101.0f, 1.0f, 100, false, false },
 	{ "select_btn", "#select_btn.png", 3, 1, 0.5f, 0.5f, 188.0f, -83.0f, 1.0f, 100, false, false },
-	{ "Asuma_half", "#Asuma_half.png", 1, 0, 0.5f, 0.5f, -157.0f, -4.0f, 0.9f, 5, false, false },
+	{ "Asuma_half", "#Asuma_half.png", 1, 0, 0.5f, 0.5f, -48.0f, -4.0f, 0.9f, 5, false, false },
 	{ "Asuma_half", "#Asuma_half.png", 2, 0, 0.5f, 0.5f, -48.0f, -4.0f, 0.9f, 5, false, false },
 	{ "Asuma_half", "#Asuma_half.png", 1, 1, 0.5f, 0.5f, -48.0f, -4.0f, 0.9f, 5, false, false },
 	{ "Asuma_half", "#Asuma_half.png", 2, 1, 0.5f, 0.5f, 60.0f, -8.0f, 0.85f, 4, false, false },
-	{ "Asuma_half", "#Asuma_half.png", 1, 0, 0.5f, 0.5f, 86.0f, -4.0f, 0.9f, 4, false, false },
+	{ "Asuma_half", "#Asuma_half.png", 1, 0, 0.5f, 0.5f, 38.0f, -9.0f, 0.85f, 4, false, false },
 	{ "Asuma_half", "#Asuma_half.png", 2, 0, 0.5f, 0.5f, 38.0f, -9.0f, 0.85f, 4, false, false },
 	{ "Asuma_half", "#Asuma_half.png", 1, 1, 0.5f, 0.5f, 38.0f, -9.0f, 0.85f, 4, false, false },
 	{ "Asuma_half", "#Asuma_half.png", 2, 1, 0.5f, 0.5f, -36.0f, -4.0f, 0.9f, 5, false, false },
@@ -737,6 +757,10 @@ bool GameOver::init(RenderTexture *snapshoot)
 
 void GameOver::listResult()
 {
+	// This screen draws from Result.plist (coin_bg and more). Do not rely on the
+	// start menu having left it loaded; a no-op when it already is.
+	addSprites("Result.plist");
+
 	if (getGameLayer()->_isHardCoreGame)
 		SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/battle_over1.ogg");
 
@@ -1067,6 +1091,13 @@ void GameOver::listResult()
 		rewardLabel->setPosition(Vec2(coinBG->getPositionX() + 28, coinBG->getPositionY() + 3));
 		rewardLabel->setScale(0.55f);
 		addChild(rewardLabel, placePart("coin_reward", rewardLabel, 7));
+		// TEMP: remove once the missing coin number is explained
+		CCLOG("coin_reward '%s' pos=%.0f,%.0f size=%.0fx%.0f visible=%d z=%d glyphs=%d texture=%d | coin_bg pos=%.0f,%.0f | win=%.0fx%.0f",
+			  rewardLabel->getString(), rewardLabel->getPositionX(), rewardLabel->getPositionY(),
+			  rewardLabel->getContentSize().width, rewardLabel->getContentSize().height,
+			  (int)rewardLabel->isVisible(), rewardLabel->getZOrder(), (int)rewardLabel->getChildrenCount(),
+			  (int)(rewardLabel->getTexture() != nullptr), coinBG->getPositionX(), coinBG->getPositionY(),
+			  winSize.width, winSize.height);
 	}
 
 	const char *imgSrc = nullptr;
