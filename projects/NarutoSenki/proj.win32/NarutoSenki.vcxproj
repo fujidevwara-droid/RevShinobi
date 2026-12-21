@@ -186,6 +186,7 @@ xcopy /Y /Q "$(SolutionDir)$(Configuration).win32\*.exe" "$(SolutionDir)projects
     <ClCompile Include="..\Classes\SelectLayer.cpp" />
     <ClCompile Include="..\Classes\StartMenu.cpp" />
     <ClCompile Include="..\Classes\UI\GameModeLayer.cpp" />
+    <ClCompile Include="..\Classes\UI\StoryLayer.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -247,6 +248,7 @@ xcopy /Y /Q "$(SolutionDir)$(Configuration).win32\*.exe" "$(SolutionDir)projects
     <ClInclude Include="..\Classes\Video\Win32\MFRangeStream.h" />
     <ClInclude Include="..\Classes\Video\Win32\MFVideoBackend.h" />
     <ClInclude Include="..\Classes\UI\GameModeLayer.h" />
+    <ClInclude Include="..\Classes\UI\StoryLayer.h" />
     <ClInclude Include="..\Classes\UI\ModeMenuButton.hpp" />
     <ClInclude Include="main.h" />
     <ClInclude Include="resource.h" />

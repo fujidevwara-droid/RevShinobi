@@ -103,6 +103,7 @@ using namespace CocosDenshion;
 #include "PauseLayer.h"
 #include "SelectLayer.h"
 #include "StartMenu.h"
+#include "UI/StoryLayer.h"
 #include "Video/CCVideoSprite.h"
 
 /* function to release collected object via destructor */
@@ -586,6 +587,7 @@ static void tolua_reg_types (lua_State* tolua_S)
  tolua_usertype(tolua_S,"CCLayerGradient");
  tolua_usertype(tolua_S,"CCStopGrid");
  tolua_usertype(tolua_S,"StartMenu");
+ tolua_usertype(tolua_S,"StoryLayer");
  tolua_usertype(tolua_S,"CCTMXMapInfo");
  tolua_usertype(tolua_S,"CCTableViewCell");
  tolua_usertype(tolua_S,"CCLayerColor");
@@ -66945,6 +66947,34 @@ static int tolua_Cocos2d_GameScene_getPlatform00(lua_State* tolua_S)
 }
 #endif //#ifndef TOLUA_DISABLE
 
+/* method: create of class  StoryLayer */
+#ifndef TOLUA_DISABLE_tolua_Cocos2d_StoryLayer_create00
+static int tolua_Cocos2d_StoryLayer_create00(lua_State* tolua_S)
+{
+#ifndef TOLUA_RELEASE
+ tolua_Error tolua_err;
+ if (
+     !tolua_isusertable(tolua_S,1,"StoryLayer",0,&tolua_err) ||
+     !tolua_isnoobj(tolua_S,2,&tolua_err)
+ )
+  goto tolua_lerror;
+ else
+#endif
+ {
+  {
+   StoryLayer* tolua_ret = (StoryLayer*)  StoryLayer::create();
+    tolua_pushusertype(tolua_S,(void*)tolua_ret,"StoryLayer");
+  }
+ }
+ return 1;
+#ifndef TOLUA_RELEASE
+ tolua_lerror:
+ tolua_error(tolua_S,"#ferror in function 'create'.",&tolua_err);
+ return 0;
+#endif
+}
+#endif //#ifndef TOLUA_DISABLE
+
 /* method: create of class  StartMenu */
 #ifndef TOLUA_DISABLE_tolua_Cocos2d_StartMenu_create00
 static int tolua_Cocos2d_StartMenu_create00(lua_State* tolua_S)
@@ -73116,6 +73146,10 @@ TOLUA_API int tolua_Cocos2d_open (lua_State* tolua_S)
   tolua_beginmodule(tolua_S,"StartMenu");
    tolua_function(tolua_S,"create",tolua_Cocos2d_StartMenu_create00);
    tolua_function(tolua_S,"setCheats",tolua_Cocos2d_StartMenu_setCheats00);
+  tolua_endmodule(tolua_S);
+  tolua_cclass(tolua_S,"StoryLayer","StoryLayer","CCLayer",NULL);
+  tolua_beginmodule(tolua_S,"StoryLayer");
+   tolua_function(tolua_S,"create",tolua_Cocos2d_StoryLayer_create00);
   tolua_endmodule(tolua_S);
   tolua_cclass(tolua_S,"LoadLayer","LoadLayer","CCLayer",NULL);
   tolua_beginmodule(tolua_S,"LoadLayer");

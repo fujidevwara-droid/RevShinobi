@@ -20,6 +20,7 @@ SOURCES = main.cpp \
 	../Classes/SelectLayer.cpp \
 	../Classes/StartMenu.cpp \
 	../Classes/UI/GameModeLayer.cpp \
+	../Classes/UI/StoryLayer.cpp \
 	../Classes/MyUtils/CCScrewLayer.cpp \
 	../Classes/MyUtils/CCShake.cpp \
 	../Classes/MyUtils/CCStrokeLabel.cpp \

@@ -5,5 +5,7 @@ namespace UiFlowKeys
 static constexpr const char *kEnterSelectLayer = "enterSelectLayer";
 static constexpr const char *kOnGameOver = "onGameOver";
 static constexpr const char *kBackToStartMenu = "backToStartMenu";
+static constexpr const char *kEnterStoryLayer = "enterStoryLayer";
+static constexpr const char *kStoryBackToStartMenu = "StoryLayer_BackToStartMenu";
 static constexpr const char *kCreditsBackToStartMenu = "CreditsLayer_BackToStartMenu";
 } // namespace UiFlowKeys

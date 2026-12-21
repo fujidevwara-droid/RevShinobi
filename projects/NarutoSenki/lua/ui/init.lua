@@ -35,4 +35,5 @@ require 'ui.StartMenu'
 
 require 'ui.CreditLayer'
 require 'ui.SelectLayer'
+require 'ui.StoryLayer'
 require 'ui.SkillLayer'

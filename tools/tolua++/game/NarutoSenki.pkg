@@ -15,6 +15,7 @@ $#include "LoadLayer.h"
 $#include "PauseLayer.h"
 $#include "SelectLayer.h"
 $#include "StartMenu.h"
+$#include "UI/StoryLayer.h"
 
 $#include "Video/CCVideoSprite.h"
 
@@ -57,6 +58,12 @@ public:
 	void preloadIMG();
 	void playBGM(float dt);
 	void onLoadFinish(float dt);
+};
+
+/* StoryLayer.h */
+class StoryLayer : public CCLayer {
+public:
+	static StoryLayer *create();
 };
 
 /* SelectLayer.h */

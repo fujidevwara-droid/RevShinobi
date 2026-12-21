@@ -1,4 +1,5 @@
 #include "StartMenu.h"
+#include "Constants/UiFlowKeys.hpp"
 
 GameMode s_GameMode = GameMode::Classic;
 std::array<std::unique_ptr<IGameModeHandler>, GameMode::__Internal_Max_Length> s_ModeHandlers = {
@@ -385,9 +386,9 @@ void StartMenu::onExit()
 
 void StartMenu::onLoginBtn(Ref *sender)
 {
-	auto tip = CCTips::create("ServerMainten");
-	addChild(tip, 5000);
-	return;
+	SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/confirm.ogg");
+
+	lua_call_func(UiFlowKeys::kEnterStoryLayer);
 }
 
 void StartMenu::update(float dt)

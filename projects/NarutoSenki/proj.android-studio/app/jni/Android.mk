@@ -35,6 +35,7 @@ LOCAL_SRC_FILES := main.cpp \
     $(COCOS_ROOT)/projects/NarutoSenki/Classes/MyUtils/KTools.cpp \
     $(COCOS_ROOT)/projects/NarutoSenki/Classes/MyUtils/MD5ChecksumDefines.cpp \
     $(COCOS_ROOT)/projects/NarutoSenki/Classes/UI/GameModeLayer.cpp \
+    $(COCOS_ROOT)/projects/NarutoSenki/Classes/UI/StoryLayer.cpp \
     $(COCOS_ROOT)/external/sqlite3/src/sqlite3.c
 
 LOCAL_C_INCLUDES := \
