@@ -97,7 +97,8 @@ are copied to `Resources/HudSkins/` on save. "Reset all" leaves custom sprites a
 ## Main menu
 
 DebugTool.exe now starts with a main menu: **HUD editor** opens the editor described above; **Select screen editor**
-opens the editor described below. In the HUD editor the Layout menu has **Back to main menu** (it asks
+opens the editor described below, **Game over screen editor** the result screen editor and **Story screen editor**
+the one described at the end of this file. In the HUD editor the Layout menu has **Back to main menu** (it asks
 about unsaved changes first). Starting `DebugTool.exe` with a path to `HudLayer.cpp` on the command line skips the menu
 and opens the HUD editor directly, as before. Files: `MainMenu.*`.
 
@@ -142,3 +143,27 @@ Two generated blocks, both plain Lua, both reproduce the original screen exactly
 The select screen has four page buttons, so more than four pages of heroes are not shown (the panel warns about it).
 Files: `SelectEditor.*` (window), `SelectEdits.*` and `SelectModel.*` (models and Lua generators, no Windows code),
 `Pickers.*` (image file / atlas frame dialogs).
+
+## Story screen editor
+
+Preview of the story screen (`StoryLayer.lua`, opened from the StartMenu login button) at design height 320 (aspect
+button: 4:3 ... 21:9). It works like the Select screen editor, with one difference: the story screen has a single layout, so
+there are no game modes, pages or grid.
+
+**Parts** (click one in the preview, or use **Previous / Next**; the background can only be reached with Previous / Next):
+background, menu bar (bottom), menu bar (top), title, label text and return button. For each: **Offset X / Y** (drag it, or
+arrow keys, Shift x10), **Z order** (the original one is shown), and for every part that has an image **Image file...** /
+**Atlas frame...** (a frame of any plist the game loads, with filter and preview). **Original** undoes every edit of the part.
+The label is text (`ui.newTTFLabel`): it can be moved and re-ordered, its words are changed in `StoryLayer.lua`.
+
+**Add image... / Add from atlas...** (top bar) add a plain sprite: anchor (the corner or edge X / Y are measured from), X, Y,
+scale, Z order, flip X / Y; **Delete sprite** (or the Delete key). An atlas frame only shows in the game when its plist has
+been loaded by then (`StoryLayer.lua` loads `Menu.plist`; add a `tools.addSprites('Other.plist')` line to `init()` for others).
+
+Ctrl+S (or Save) writes `StoryLayer.lua` (`StoryLayer.lua.bak` keeps the previous file; images from outside `Resources` are copied
+to `Resources/HudSkins/`). Only the `STORYEDIT:BEGIN` ... `STORYEDIT:END` block is rewritten: three plain Lua methods,
+`StoryLayer:skin(id, default)` (images), `StoryLayer:adjust(id, node, z)` (move and z order) and `StoryLayer:addCustomSprites()`.
+`init()` calls them where it creates each part, so the screen is unchanged while nothing is edited, and no C++ rebuild is needed.
+To make a new part editable: add it to `parts()` in `StoryEdits.cpp`, call `self:skin(...)` / `self:adjust(...)` where
+`init()` creates it, and draw it in `buildScene()` of `StoryEditor.cpp`.
+Files: `StoryEditor.*` (window), `StoryEdits.*` (model and Lua generator, no Windows code), `Pickers.*` (image dialogs).

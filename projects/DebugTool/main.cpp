@@ -12,6 +12,7 @@
 #include "MainMenu.h"
 #include "GameOverEditor.h"
 #include "SelectEditor.h"
+#include "StoryEditor.h"
 
 namespace
 {
@@ -20,11 +21,13 @@ namespace
 	const wchar_t kTitleHud[]  = L"DebugTool - HUD editor";
 	const wchar_t kTitleSelect[] = L"DebugTool - Select screen editor";
 	const wchar_t kTitleGameOver[] = L"DebugTool - Game over screen editor";
+	const wchar_t kTitleStory[] = L"DebugTool - Story screen editor";
 	const UINT kMsgBackToMenu  = WM_APP + 1; // posted by the editor's "Back to main menu"
 
 	bool g_inEditor = false;
 	bool g_isSelect = false; // which editor is open: the Select screen editor, the game over screen editor or (neither) the HUD editor
 	bool g_isGameOver = false;
+	bool g_isStory = false;
 	std::wstring g_arg;
 
 	void startHudEditor(HWND hWnd)
@@ -32,6 +35,7 @@ namespace
 		g_inEditor = true;
 		g_isSelect = false;
 		g_isGameOver = false;
+		g_isStory = false;
 		SetWindowTextW(hWnd, kTitleHud);
 		editor::init(hWnd, g_arg);
 		editor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
@@ -43,6 +47,7 @@ namespace
 		g_inEditor = true;
 		g_isSelect = true;
 		g_isGameOver = false;
+		g_isStory = false;
 		SetWindowTextW(hWnd, kTitleSelect);
 		selecteditor::init(hWnd, g_arg);
 		selecteditor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
@@ -54,9 +59,22 @@ namespace
 		g_inEditor = true;
 		g_isSelect = false;
 		g_isGameOver = true;
+		g_isStory = false;
 		SetWindowTextW(hWnd, kTitleGameOver);
 		gameovereditor::init(hWnd, g_arg);
 		gameovereditor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
+		InvalidateRect(hWnd, nullptr, FALSE);
+	}
+
+	void startStoryEditor(HWND hWnd)
+	{
+		g_inEditor = true;
+		g_isSelect = false;
+		g_isGameOver = false;
+		g_isStory = true;
+		SetWindowTextW(hWnd, kTitleStory);
+		storyeditor::init(hWnd, g_arg);
+		storyeditor::setBackToMenuHandler([]() { PostMessageW(FindWindowW(kClassName, nullptr), kMsgBackToMenu, 0, 0); });
 		InvalidateRect(hWnd, nullptr, FALSE);
 	}
 
@@ -139,7 +157,9 @@ namespace
 		{
 			if (msg == kMsgBackToMenu)
 			{
-				if (g_isGameOver)
+				if (g_isStory)
+					storyeditor::shutdown();
+				else if (g_isGameOver)
 					gameovereditor::shutdown();
 				else if (g_isSelect)
 					selecteditor::shutdown();
@@ -150,9 +170,10 @@ namespace
 				InvalidateRect(hWnd, nullptr, FALSE);
 				return 0;
 			}
-			const bool used = g_isGameOver ? gameovereditor::handleMessage(hWnd, msg, wParam, lParam, handled)
-										   : (g_isSelect ? selecteditor::handleMessage(hWnd, msg, wParam, lParam, handled)
-														 : editor::handleMessage(hWnd, msg, wParam, lParam, handled));
+			const bool used = g_isStory ? storyeditor::handleMessage(hWnd, msg, wParam, lParam, handled)
+										: (g_isGameOver ? gameovereditor::handleMessage(hWnd, msg, wParam, lParam, handled)
+														: (g_isSelect ? selecteditor::handleMessage(hWnd, msg, wParam, lParam, handled)
+																	  : editor::handleMessage(hWnd, msg, wParam, lParam, handled)));
 			if (used)
 				return handled;
 		}
@@ -166,6 +187,8 @@ namespace
 				startSelectEditor(hWnd);
 			else if (chosen == mainmenu::Choice::GameOver)
 				startGameOverEditor(hWnd);
+			else if (chosen == mainmenu::Choice::Story)
+				startStoryEditor(hWnd);
 			if (used)
 				return handled;
 		}

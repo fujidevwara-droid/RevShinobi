@@ -35,6 +35,8 @@ const Entry kEntries[] = {
 	  L"The character select screen (SelectLayer.lua): preview, button grid columns / pages / padding per game mode.", true },
 	{ Choice::GameOver, L"Game over screen editor",
 	  L"The result screen (GameOver.cpp): move, scale, re-order and re-skin its parts per game mode (Normal, Duels, Arcade).", true },
+	{ Choice::Story, L"Story screen editor",
+	  L"The story screen (StoryLayer.lua): move, re-order and re-skin its parts, add images from a file or from a plist.", true },
 };
 constexpr int kCount = (int)(sizeof(kEntries) / sizeof(kEntries[0]));
 
@@ -208,7 +210,7 @@ bool handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT &r
 				chosen = kEntries[s->focus].choice;
 			return true;
 		}
-		if ((wParam == '1' || wParam == '2') && kEntries[wParam - '1'].enabled)
+		if (wParam >= '1' && wParam < '1' + kCount && kEntries[wParam - '1'].enabled)
 		{
 			chosen = kEntries[wParam - '1'].choice;
 			return true;

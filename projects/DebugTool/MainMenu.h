@@ -13,6 +13,7 @@ enum class Choice
 	Hud,    // HUD editor (HudLayer.cpp)
 	Select, // Select screen editor (SelectLayer.lua)
 	GameOver, // Game over screen editor (GameOver.cpp)
+	Story,  // Story screen editor (StoryLayer.lua)
 };
 
 void init(HWND hwnd);

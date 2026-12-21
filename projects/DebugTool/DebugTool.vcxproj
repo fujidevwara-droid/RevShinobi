@@ -62,6 +62,8 @@
     <ClCompile Include="GameOverEdits.cpp" />
     <ClCompile Include="SelectEditor.cpp" />
     <ClCompile Include="SelectEdits.cpp" />
+    <ClCompile Include="StoryEditor.cpp" />
+    <ClCompile Include="StoryEdits.cpp" />
     <ClCompile Include="Pickers.cpp" />
     <ClCompile Include="SelectModel.cpp" />
     <ClCompile Include="BarModes.cpp" />
@@ -79,6 +81,8 @@
     <ClInclude Include="GameOverEdits.h" />
     <ClInclude Include="SelectEditor.h" />
     <ClInclude Include="SelectEdits.h" />
+    <ClInclude Include="StoryEditor.h" />
+    <ClInclude Include="StoryEdits.h" />
     <ClInclude Include="Pickers.h" />
     <ClInclude Include="SelectModel.h" />
     <ClInclude Include="BarModes.h" />
