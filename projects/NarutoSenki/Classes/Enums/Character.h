@@ -76,6 +76,7 @@ enum ABType : uint8_t
 	OUGIS2,
 	AllySwitch1, // Duels / Arcade: swap to the hero on bench slot 1
 	AllySwitch2, // ... and slot 2
+	Interact,	 // Story: the interact button (item2.png), no cooldown
 };
 
 // declare GearButton

@@ -28,6 +28,8 @@ enum GameMode : uint32_t
 	Duels,
 	// Endless chain of Duels stages with boss rounds
 	Arcade,
+	// Story mode: not in the game mode menu, entered from the story screens (StoryLayer)
+	Story,
 
 	__Internal_Max_Length
 }; // namespace GameMode
@@ -129,6 +131,23 @@ public:
 		string music;  // looping battle track
 	};
 	virtual ArenaOverrides getArenaOverrides() { return {}; }
+
+	// Story mode only: which map the stage plays on. The folder decides the rules, so a
+	// story can use either kind of map: arena=false is Maps/<id>.tmx (normal map, scrolling
+	// camera), arena=true is Maps/Duels/<id>.tmx (arena, fixed camera). id 0 or a missing
+	// file: a random map of that folder.
+	struct MapChoice
+	{
+		int id = 0;
+		bool arena = false;
+	};
+	virtual MapChoice getMapChoice() { return {}; }
+
+	// False: the mode draws no enemy duelist status (bar, avatar, bench icons, chakra).
+	virtual bool showsEnemyHud() const { return true; }
+	// False: a side running out of heroes does not end the match. (Story: only the
+	// player's side ends it, enemies come and go.)
+	virtual bool endsOnSideEliminated(bool playerSide) const { return true; }
 
 	// Numbers of Maps/Duels maps that belong to a specific fight (an Arcade
 	// boss) and so must never come up as a random arena.

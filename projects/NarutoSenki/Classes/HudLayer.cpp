@@ -955,6 +955,17 @@ void HudLayer::initHeroInterface()
 
 	// init gear
 	updateGears();
+
+	// Story mode: item2.png stays on screen as the interact button, always usable and
+	// with no cooldown. What it does is GameLayer::onInteract().
+	if (isStoryMode())
+	{
+		interact_button = item2Button;
+		interact_button->setABType(Interact);
+		interact_button->setCD(0);
+		interact_button->_isLock = false;
+		interact_button->setVisible(true);
+	}
 	miniLayer = Layer::create();
 	miniLayer->setAnchorPoint(Vec2(0, 0));
 	HudLayout::place(miniLayer, HudLayout::Elem::MinimapIcons);
@@ -1061,7 +1072,8 @@ void HudLayer::initHeroInterface()
 			}
 		}
 
-		if (enemy)
+		// Story mode has no enemy status: enemies are not always there.
+		if (enemy && getGameModeHandler()->showsEnemyHud())
 		{
 			enemy_status_bar = Sprite::createWithSpriteFrameName("status_bar_bg.png");
 			enemy_status_bar->setFlipX(true);
@@ -1248,6 +1260,9 @@ void HudLayer::updateGears()
 
 void HudLayer::refreshEnemyAvatar(const string &charName)
 {
+	if (!getGameModeHandler()->showsEnemyHud())
+		return;
+
 	auto frame = getSpriteFrame("{}_avator.png", charName);
 	if (!frame)
 	{

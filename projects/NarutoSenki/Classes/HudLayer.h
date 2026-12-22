@@ -77,6 +77,8 @@ public:
 
 	ActionButton *item1Button;
 	PROP_PTR(ActionButton, item2Button, Item2Button);
+	// Story mode: the item2 button reused as the interact button (null in other modes).
+	ActionButton *interact_button = nullptr;
 	PROP_PTR(ActionButton, item3Button, Item3Button);
 	PROP_PTR(ActionButton, item4Button, Item4Button);
 

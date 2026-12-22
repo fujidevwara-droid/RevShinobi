@@ -22,6 +22,8 @@ local gameMode = {
 	Duels = 8,
 	-- Endless Duels stages with boss rounds
 	Arcade = 9,
+	-- Story mode (not in the game mode menu)
+	Story = 10,
 }
 
 return gameMode

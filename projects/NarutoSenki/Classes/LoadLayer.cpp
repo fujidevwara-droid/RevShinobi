@@ -360,7 +360,7 @@ void LoadLayer::onLoadFinish(float dt)
 	_gameLayer->initHeros();
 
 	_bgLayer = BGLayer::create();
-	_bgLayer->initBg(_gameLayer->mapId, isDuelMode());
+	_bgLayer->initBg(_gameLayer->mapId, isArenaMap());
 	_gameLayer->_bgLayer = _bgLayer;
 
 	_hudLayer->initHeroInterface();

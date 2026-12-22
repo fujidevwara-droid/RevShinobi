@@ -316,20 +316,26 @@ bool GameLayer::isHUDInit()
 void GameLayer::initTileMap()
 {
 	setRand();
-	const bool duel = isDuelMode();
+	// The map folder (and so the camera rules) follow the map, not the mode: a Story
+	// stage can be a normal scrolling map or an arena.
+	const bool duel = isArenaMap();
 
 	// A mode may swap in its own arena (an Arcade boss round). It is only used
 	// if the file is there; otherwise the stage plays on a normal map.
 	auto fileUtils = FileUtils::sharedFileUtils();
 	int overrideMap = 0;
 	vector<int> reserved;
-	if (duel)
+	auto handler = getGameModeHandler();
+	if (isStoryMode())
 	{
-		auto handler = getGameModeHandler();
+		overrideMap = handler->getMapChoice().id;
+	}
+	else if (duel)
+	{
 		overrideMap = handler->getArenaOverrides().map;
 		reserved = handler->getReservedArenaMaps();
 	}
-	const bool customMap = overrideMap > 0 && fileUtils->isFileExist(GetDuelMapPath(overrideMap));
+	const bool customMap = overrideMap > 0 && fileUtils->isFileExist(duel ? GetDuelMapPath(overrideMap) : GetMapPath(overrideMap));
 
 	int mapCount = duel ? getDuelMapCount() : getMapCount();
 	if (mapCount == 0)
@@ -1442,6 +1448,11 @@ void GameLayer::resumeFromPause()
 	_isPause = false;
 }
 
+void GameLayer::onInteract()
+{
+	// Story mode: the interact button. Nothing happens yet.
+}
+
 void GameLayer::onGear()
 {
 	if (!_enableGear)
@@ -1924,6 +1935,8 @@ void GameLayer::resolveDuelDeaths(float dt)
 	// A side has no characters left: the match is decided. The mode gets to
 	// react first (e.g. Arcade saving or resetting its streak).
 	getGameModeHandler()->onSideEliminated(report.playerSideOut);
+	if (!getGameModeHandler()->endsOnSideEliminated(report.playerSideOut))
+		return;
 	onGameOver(!report.playerSideOut);
 }
 

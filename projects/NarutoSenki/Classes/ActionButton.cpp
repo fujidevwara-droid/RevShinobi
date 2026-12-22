@@ -179,6 +179,14 @@ void ActionButton::updateChakraCharge(float dt)
 
 void ActionButton::click()
 {
+	// Story's interact button: no cooldown, no animation, just the callback.
+	if (_abType == Interact)
+	{
+		if (_delegate && !_delegate->_isAllButtonLocked && !_delegate->ougisLayer)
+			getGameLayer()->onInteract();
+		return;
+	}
+
 	if (_delegate && isCanClick())
 	{
 		if (!_isDoubleSkill)
