@@ -350,7 +350,9 @@ inline const Row *findRow(Elem e, Platform p, Mode m)
 // there is one, else the normal row, else whatever exists for the other platform.
 inline Place resolve(Elem e)
 {
-	const Mode mode = isDuelMode() ? Mode::Duel : Mode::Normal;
+	// The minimap frame (and pause button) stays in its corner when the minimap is shown.
+	const bool normal = !isDuelMode() || (e == Elem::Minimap && usesMinimap());
+	const Mode mode = normal ? Mode::Normal : Mode::Duel;
 	for (int pass = 0; pass < 2; ++pass)
 	{
 		const Platform other = currentPlatform() == Platform::Mobile ? Platform::Desktop : Platform::Mobile;
@@ -415,7 +417,7 @@ inline void place(Node *node, Elem e)
 // node. Returns true when the sprite now shows the replacement; otherwise it is left untouched.
 inline bool skin(Sprite *sprite, Elem e)
 {
-	const char *file = skinImage(e, isDuelMode());
+	const char *file = skinImage(e, isDuelMode() && !(e == Elem::Minimap && usesMinimap()));
 	if (!sprite || !file)
 		return false;
 	if (file[0] == '@') // a frame of a plist the game has loaded
@@ -964,7 +966,7 @@ void HudLayer::initHeroInterface()
 		interact_button->setABType(Interact);
 		interact_button->setCD(0);
 		interact_button->_isLock = false;
-		interact_button->setVisible(true);
+		interact_button->setVisible(false); // shown near an NPC (StoryEvents)
 	}
 	miniLayer = Layer::create();
 	miniLayer->setAnchorPoint(Vec2(0, 0));
@@ -1031,7 +1033,7 @@ void HudLayer::initHeroInterface()
 
 	if (isDuelMode())
 	{
-		// One-on-one arena: no kill/death score, no ramen, no minimap.
+		// One-on-one arena: no kill/death score. (The minimap: see usesMinimap().)
 		killIcon->setVisible(false);
 		deadIcon->setVisible(false);
 		killLabel->setVisible(false);
@@ -1040,7 +1042,7 @@ void HudLayer::initHeroInterface()
 		AkaLabel->setVisible(false);
 		hengLabel->setVisible(false);
 		// The ramen button stays: here it charges chakra instead of healing.
-		miniLayer->setVisible(false);
+		miniLayer->setVisible(usesMinimap());
 
 		auto &duel = getGameLayer()->duel();
 
@@ -1163,6 +1165,34 @@ void HudLayer::initHeroInterface()
 	HudLayout::addCustomSprites(this);
 
 	_isInitPlayerHud = true;
+}
+
+void HudLayer::addStoryEnemyIcon(CharacterBase *enemy)
+{
+	if (!miniLayer)
+		return;
+	auto icon = MiniIcon::create("enemy_icon.png", true);
+	icon->_delegate = miniLayer;
+	miniLayer->addChild(icon);
+	icon->updatePosition(enemy->getPosition());
+	icon->setCharId(enemy->getCharId());
+}
+
+void HudLayer::removeStoryEnemyIcon(int charId)
+{
+	if (!miniLayer)
+		return;
+	Ref *object = nullptr;
+	CCARRAY_FOREACH(miniLayer->getChildren(), object)
+	{
+		auto icon = dynamic_cast<MiniIcon *>(object);
+		if (icon && icon->getCharId() == charId)
+		{
+			CCNotificationCenter::sharedNotificationCenter()->removeAllObservers(icon);
+			icon->removeFromParent();
+			return;
+		}
+	}
 }
 
 void HudLayer::addMapIcon()

@@ -140,6 +140,7 @@ public:
 	void resumeFromPause();
 	void onGear();
 	void onInteract(); // Story: the interact button
+	void changeStoryMap(const string &name, bool arena);
 	void playGameOpeningAnimation(float dt);
 	void onGameStart(float dt);
 	void onGameOver(bool isWin);

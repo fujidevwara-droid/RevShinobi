@@ -145,6 +145,8 @@ public:
 	// Duels / Arcade AI state.
 	// Direction the AI patrols in while it has nothing to chase (-1, 0, 1).
 	int8_t				_duelWanderDir = 0;
+	// Story enemy that has seen the player: with no target in reach it comes after them.
+	bool					_storyHunter = false;
 	// True while a human is holding the ramen button to charge the pool. Walking
 	// is ignored meanwhile (every other action still works and ends the charge).
 	bool				_isHoldingChakraCharge = false;

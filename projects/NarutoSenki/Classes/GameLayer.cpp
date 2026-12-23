@@ -16,6 +16,7 @@
 #include "Systems/SpawnSystem.hpp"
 #include "Systems/SessionState.hpp"
 #include "Systems/DuelSystem.hpp"
+#include "Systems/StoryEvents.hpp"
 
 GameLayer* _gLayer = nullptr;
 bool _isFullScreen = false;
@@ -44,6 +45,10 @@ void BattleRuntimeSystem::onGameStart(GameLayer* layer, bool skipInitFlogs, floa
 		if (hero->isCom())
 			hero->doAI();
 	}
+
+	// After the loop above: a Story enemy must stay without AI until it sees the player.
+	if (isStoryMode())
+		layer->addChild(StoryEvents::create(layer), 0, StoryEvents::kTag);
 }
 
 void BattleRuntimeSystem::updateGameTime(GameLayer* layer) const
@@ -323,51 +328,63 @@ void GameLayer::initTileMap()
 	// A mode may swap in its own arena (an Arcade boss round). It is only used
 	// if the file is there; otherwise the stage plays on a normal map.
 	auto fileUtils = FileUtils::sharedFileUtils();
-	int overrideMap = 0;
-	vector<int> reserved;
-	auto handler = getGameModeHandler();
+	string mapName;
+	string bgFile;
 	if (isStoryMode())
 	{
-		overrideMap = handler->getMapChoice().id;
-	}
-	else if (duel)
-	{
-		overrideMap = handler->getArenaOverrides().map;
-		reserved = handler->getReservedArenaMaps();
-	}
-	const bool customMap = overrideMap > 0 && fileUtils->isFileExist(duel ? GetDuelMapPath(overrideMap) : GetMapPath(overrideMap));
-
-	int mapCount = duel ? getDuelMapCount() : getMapCount();
-	if (mapCount == 0)
-	{
-		const char *msg = duel ? "Not found any duel map" : "Not found any map";
-		CCMessageBox(msg, format("[Error] {}", msg).c_str());
-		return;
-	}
-
-	if (customMap)
-	{
-		// The map number also picks the background and the battle music rotation.
-		mapId = overrideMap;
+		// Named maps of the Story folders; startStoryGame() checked that the file exists.
+		const auto choice = getGameModeHandler()->getMapChoice();
+		mapId = 1; // only the battle music rotation goes by the number here
+		mapName = choice.name;
+		bgFile = choice.bgPath();
+		currentMap = TMXTiledMap::create(choice.tmxPath().c_str());
 	}
 	else
 	{
-		// Random arena, leaving out the ones reserved for specific fights. If
-		// that would leave nothing, any map is better than none.
-		vector<int> candidates;
-		for (int n = 1; n <= mapCount; ++n)
+		int overrideMap = 0;
+		vector<int> reserved;
+		auto handler = getGameModeHandler();
+		if (duel)
 		{
-			if (std::find(reserved.begin(), reserved.end(), n) == reserved.end())
-				candidates.push_back(n);
+			overrideMap = handler->getArenaOverrides().map;
+			reserved = handler->getReservedArenaMaps();
 		}
-		if (candidates.empty())
+		const bool customMap = overrideMap > 0 && fileUtils->isFileExist(GetDuelMapPath(overrideMap));
+
+		int mapCount = duel ? getDuelMapCount() : getMapCount();
+		if (mapCount == 0)
 		{
+			const char *msg = duel ? "Not found any duel map" : "Not found any map";
+			CCMessageBox(msg, format("[Error] {}", msg).c_str());
+			return;
+		}
+
+		if (customMap)
+		{
+			// The map number also picks the background and the battle music rotation.
+			mapId = overrideMap;
+		}
+		else
+		{
+			// Random arena, leaving out the ones reserved for specific fights. If
+			// that would leave nothing, any map is better than none.
+			vector<int> candidates;
 			for (int n = 1; n <= mapCount; ++n)
-				candidates.push_back(n);
+			{
+				if (std::find(reserved.begin(), reserved.end(), n) == reserved.end())
+					candidates.push_back(n);
+			}
+			if (candidates.empty())
+			{
+				for (int n = 1; n <= mapCount; ++n)
+					candidates.push_back(n);
+			}
+			mapId = candidates[random(static_cast<int>(candidates.size()))];
 		}
-		mapId = candidates[random(static_cast<int>(candidates.size()))];
+		currentMap = TMXTiledMap::create(duel ? GetDuelMapPath(mapId) : GetMapPath(mapId));
+		mapName = format("{}", mapId);
+		bgFile = duel ? format("Maps/Duels/map_bg{}.png", mapId) : string(GetMapBgPath(mapId));
 	}
-	currentMap = TMXTiledMap::create(duel ? GetDuelMapPath(mapId) : GetMapPath(mapId));
 
 	addChild(currentMap, kMapOrder);
 
@@ -377,8 +394,8 @@ void GameLayer::initTileMap()
 	main->map = currentMap;
 	main->originX = 0.0f;
 	main->arena = duel;
-	main->name = format("{}", mapId);
-	main->bgFile = duel ? format("Maps/Duels/map_bg{}.png", mapId) : string(GetMapBgPath(mapId));
+	main->name = mapName;
+	main->bgFile = bgFile;
 	_stages.clear();
 	_lastStageId = kMainStage;
 	_shownBgStage = kMainStage;
@@ -631,7 +648,10 @@ void GameLayer::initHeros()
 				mapPos -= MapPosCount;
 		}
 
-		Ref* mapObject = objectArray->objectAtIndex(mapPos);
+		// Story maps have one "SpawnPoint" instead of the numbered slots.
+		Ref* mapObject = isStoryMode() ? static_cast<Ref*>(group->objectNamed("SpawnPoint")) : nullptr;
+		if (!mapObject)
+			mapObject = objectArray->objectAtIndex(mapPos < (int)objectArray->count() ? mapPos : 0);
 		auto mapdict = (CCDictionary*)mapObject;
 		int x = ((CCString*)mapdict->objectForKey("x"))->intValue();
 		int y = ((CCString*)mapdict->objectForKey("y"))->intValue();
@@ -1450,7 +1470,55 @@ void GameLayer::resumeFromPause()
 
 void GameLayer::onInteract()
 {
-	// Story mode: the interact button. Nothing happens yet.
+	if (!isStoryMode())
+		return;
+	auto events = static_cast<StoryEvents *>(getChildByTag(StoryEvents::kTag));
+	IGameModeHandler::MapChoice next;
+	if (events && events->interact(next))
+		changeStoryMap(next.name, next.arena);
+}
+
+// Swaps the Story map in place (heroes keep their HP and chakra) and puts the player on
+// the new map's SpawnPoint. The new map's events start fresh.
+void GameLayer::changeStoryMap(const string &name, bool arena)
+{
+	auto events = static_cast<StoryEvents *>(getChildByTag(StoryEvents::kTag));
+	if (events)
+	{
+		events->clear();
+		events->removeFromParent();
+	}
+
+	IGameModeHandler::MapChoice choice;
+	choice.name = name;
+	choice.arena = arena;
+	static_cast<ModeStory *>(getGameModeHandler())->setStoryMap(choice);
+
+	removeChild(currentMap, true);
+	currentMap = TMXTiledMap::create(choice.tmxPath().c_str());
+	addChild(currentMap, kMapOrder);
+
+	auto &main = *_stages.front();
+	main.map = currentMap;
+	main.arena = arena;
+	main.name = name;
+	main.bgFile = choice.bgPath();
+	if (_bgLayer)
+		_bgLayer->setBackground(main.bgFile, arena);
+
+	auto objects = currentMap->objectGroupNamed("object");
+	auto spawn = objects ? objects->objectNamed("SpawnPoint") : nullptr;
+	if (spawn && currentPlayer)
+	{
+		const Vec2 point(spawn->valueForKey("x")->floatValue(), spawn->valueForKey("y")->floatValue());
+		currentPlayer->setPosition(point);
+		currentPlayer->setSpawnPoint(point);
+		reorderChild(currentPlayer, -int(point.y));
+		currentPlayer->idle();
+	}
+
+	addChild(StoryEvents::create(this), 0, StoryEvents::kTag);
+	refreshMinimap();
 }
 
 void GameLayer::onGear()

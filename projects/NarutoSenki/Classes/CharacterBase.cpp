@@ -6130,6 +6130,12 @@ void CharacterBase::stepOn()
 {
 	Vec2 moveDirection;
 
+	if (_storyHunter && getGameLayer()->currentPlayer)
+	{
+		walk((getGameLayer()->currentPlayer->getPosition() - getPosition()).getNormalized());
+		return;
+	}
+
 	if (inArena())
 	{
 		// Nothing to march towards in a closed arena: patrol between the walls

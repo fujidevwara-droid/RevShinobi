@@ -360,7 +360,10 @@ void LoadLayer::onLoadFinish(float dt)
 	_gameLayer->initHeros();
 
 	_bgLayer = BGLayer::create();
-	_bgLayer->initBg(_gameLayer->mapId, isArenaMap());
+	if (isStoryMode())
+		_bgLayer->setBackground(getGameModeHandler()->getMapChoice().bgPath(), isArenaMap());
+	else
+		_bgLayer->initBg(_gameLayer->mapId, isArenaMap());
 	_gameLayer->_bgLayer = _bgLayer;
 
 	_hudLayer->initHeroInterface();

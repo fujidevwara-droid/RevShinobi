@@ -13,9 +13,9 @@
 //     and the enemy duelist status in the HUD is never drawn.
 //   - Only the player's side running out of heroes ends the match. Beating every
 //     enemy that is on the field does not.
-//   - The stage picks its own map, and the map decides the camera: a normal map
-//     (Maps/<id>.tmx) scrolls, an arena map (Maps/Duels/<id>.tmx) is fixed. See
-//     setStoryMap(); nothing sets one yet, so a random normal map is used.
+//   - The maps are the story's own (Story/Normal scrolls, Story/Duels is a fixed
+//     arena), chosen by name. The story script starts a stage with
+//     startStoryGame() (see UI/StoryLayer.cpp).
 class ModeStory : public ModeDuels
 {
 public:
@@ -44,12 +44,8 @@ public:
 			playerBench.push_back(selectLayer->_com2Select);
 	}
 
-	// The map of the next stage. arena=false: Maps/<id>.tmx (scrolling camera),
-	// arena=true: Maps/Duels/<id>.tmx (fixed camera). id 0: a random one of that folder.
-	void setStoryMap(int id, bool arena)
-	{
-		_map = { id, arena };
-	}
+	// The map of the next stage (see MapChoice).
+	void setStoryMap(const MapChoice &map) { _map = map; }
 
 	MapChoice getMapChoice() override { return _map; }
 

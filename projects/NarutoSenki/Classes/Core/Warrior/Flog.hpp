@@ -6,6 +6,9 @@ class Flog : public CharacterBase
 {
 public:
 	float _mainPosY = 0;
+	// Story: it stands still unless the player is within _sightRadius.
+	bool _holdsGround = false;
+	float _sightRadius = 96;
 	float _randomPosX = 0;
 	float _randomPosY = 0;
 #if COCOS2D_DEBUG
@@ -135,6 +138,31 @@ protected:
 		removeFromParent();
 	}
 
+	// Story: the player is the only target, and only inside the sight radius.
+	void guard()
+	{
+		auto player = getGameLayer()->currentPlayer;
+		if (!player || player->getState() == State::DEAD || player->_isInvincible || !player->_isVisable ||
+			getPosition().getDistance(player->getPosition()) > _sightRadius)
+		{
+			_mainTarget = nullptr;
+			idle();
+			return;
+		}
+
+		_mainTarget = player;
+		const Vec2 sp = getDistanceToTargetAndIgnoreOriginY();
+		if (abs(sp.x) > _randomPosX || abs(sp.y) > _randomPosY)
+		{
+			walk(sp.getNormalized());
+		}
+		else if (_state != State::NATTACK)
+		{
+			changeSide(sp);
+			attack(NAttack);
+		}
+	}
+
 	void setAI(float dt)
 	{
 		if (isFreeState())
@@ -143,6 +171,12 @@ protected:
 			{
 				_randomPosY = rand() % 8 + 4;
 				_randomPosX = rand() % 32 + 20;
+			}
+
+			if (_holdsGround)
+			{
+				guard();
+				return;
 			}
 
 			bool hasTarget = false;

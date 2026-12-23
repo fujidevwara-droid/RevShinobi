@@ -167,6 +167,9 @@ public:
 	bool _isAllButtonLocked;
 
 	void addMapIcon();
+	// Story: minimap icons of enemies that are spawned (and removed) during the match.
+	void addStoryEnemyIcon(CharacterBase *enemy);
+	void removeStoryEnemyIcon(int charId);
 
 	void costCKR(uint32_t value, bool isCKR2);
 	void setCoin(const char *value);

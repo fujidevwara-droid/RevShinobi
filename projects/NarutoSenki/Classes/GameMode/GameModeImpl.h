@@ -47,6 +47,14 @@ inline IGameModeHandler *getGameModeHandler()
 	return s_ModeHandlers[static_cast<size_t>(s_GameMode)].get();
 }
 
+// The top right of the HUD holds one of two things, never both: the normal mode's minimap
+// or the duel enemy status. Story uses the minimap (its handler hides the enemy status);
+// Duels and Arcade show the enemy.
+inline bool usesMinimap()
+{
+	return !isDuelMode() || (isStoryMode() && !getGameModeHandler()->showsEnemyHud());
+}
+
 // True when the stage's map is an arena (Maps/Duels, fixed camera) rather than a normal
 // scrolling map. Duels and Arcade always play on arenas; Story picks per stage.
 inline bool isArenaMap()

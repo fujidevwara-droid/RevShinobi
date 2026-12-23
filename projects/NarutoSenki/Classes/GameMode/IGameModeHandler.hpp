@@ -132,14 +132,22 @@ public:
 	};
 	virtual ArenaOverrides getArenaOverrides() { return {}; }
 
-	// Story mode only: which map the stage plays on. The folder decides the rules, so a
-	// story can use either kind of map: arena=false is Maps/<id>.tmx (normal map, scrolling
-	// camera), arena=true is Maps/Duels/<id>.tmx (arena, fixed camera). id 0 or a missing
-	// file: a random map of that folder.
+	// Story mode only: which map the stage plays on. Story maps are named files in their
+	// own folders, and the folder decides the rules:
+	//   arena=false  Story/Normal/<name>.tmx  normal map, scrolling camera
+	//   arena=true   Story/Duels/<name>.tmx   arena, fixed camera
+	// The background is <name>_bg.png next to the map (optional).
 	struct MapChoice
 	{
-		int id = 0;
+		string name;
 		bool arena = false;
+
+		string path(const char *suffix) const
+		{
+			return string("Story/") + (arena ? "Duels/" : "Normal/") + name + suffix;
+		}
+		string tmxPath() const { return path(".tmx"); }
+		string bgPath() const { return path("_bg.png"); }
 	};
 	virtual MapChoice getMapChoice() { return {}; }
 
@@ -165,6 +173,8 @@ public:
 	inline const GameData &getGameData() { return gd; }
 	inline int getOldCheats() { return oldCheats; }
 	inline void setOldCheats(int val) { oldCheats = val; }
+	// For launchers that are not friends of this class (Story's startStoryGame).
+	inline void setSelectLayer(SelectLayer *layer) { selectLayer = layer; }
 	inline void resetCheats()
 	{
 		if (oldCheats != -1)
