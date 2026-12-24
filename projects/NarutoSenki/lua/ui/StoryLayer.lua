@@ -1,4 +1,3 @@
-
 --
 -- StoryLayer
 --
@@ -15,6 +14,9 @@ local TRANSITION_PREFIX = {
     In = "In",
     Out = "Out",
 }
+
+local STORY_FADE_DURATION = 0.35
+local isOverlay = false
 
 local PUNCT_DELAYS = {
     [","] = 0.14,
@@ -44,13 +46,13 @@ local test_chapter = {
 
         {
             speaker = "Naruto",
-            mood = "casual",
+            mood = "bunshin",
             dialogue = "Shadow Clone Jutsu!",
             entercharacters = {
                 NarutoClone = {
                     speakername = "Naruto(Clone 1)",
                     sprite = "Naruto",
-                    mood = "neutral",
+                    mood = "bunshin",
                     transition = {
                         type = "Universal",
                         name = "Poof",
@@ -60,7 +62,14 @@ local test_chapter = {
             },
         },
 
-        { dialogue = "Pretty cool, huh? This is Shadow Clone Jutsu. And I can do more than just one. I'll show you later!" },
+        {
+            changemood = {
+                character = "NarutoClone",
+                mood = "neutral",
+            },
+            dialogue = "Pretty cool, huh? This is Shadow Clone Jutsu. And I can do more than just one. I'll show you later!",
+            mood = "casual",
+        },
         { speaker = "NarutoClone", mood = "casual", dialogue = "Believe it!" },
         {
             dialogue = "So, ready to start?",
@@ -119,10 +128,13 @@ function StoryLayer:init(chapter)
     local mapId = initial.map or 1
 
     -- Background from initial.map
-    local bgSprite = display.newSprite("#story_bg" .. mapId .. ".png", 0, 0)
-    bgSprite:setAnchorPoint(0, 0)
-    bgSprite:setScaleX(display.width / bgSprite:getContentSize().width)
-    self:addChild(bgSprite, -100)
+    -- "none" leaves the background out, so the paused match shows through
+    if mapId ~= "none" then
+        local bgSprite = display.newSprite("#story_bg" .. mapId .. ".png", 0, 0)
+        bgSprite:setAnchorPoint(0, 0)
+        bgSprite:setScaleX(display.width / bgSprite:getContentSize().width)
+        self:addChild(bgSprite, -100)
+    end
 
     -- Character state (one registry for everything, finally)
     self.characters = {}
@@ -132,6 +144,7 @@ function StoryLayer:init(chapter)
     -- Dialogue UI
     local dialogueBox = display.newSprite("#dialogue_box.png", 449, 154)
     self:addChild(dialogueBox, 7)
+    dialogueBox:setOpacity(0)
     self.dialogueBox = dialogueBox
 
     self.nameLabel = ui.newTTFLabel({
@@ -142,6 +155,7 @@ function StoryLayer:init(chapter)
         y = 116,
     })
     self.nameLabel:setAnchorPoint(ccp(0, 0.5))
+    self.nameLabel:setOpacity(0)
     self:addChild(self.nameLabel, 8)
 
     self.dialogueLabel = ui.newTTFLabel({
@@ -154,6 +168,7 @@ function StoryLayer:init(chapter)
         y = 85,
     })
     self.dialogueLabel:setAnchorPoint(ccp(0, 1))
+    self.dialogueLabel:setOpacity(0)
     self:addChild(self.dialogueLabel, 8)
 
     -- Portrait sprite
@@ -182,14 +197,91 @@ function StoryLayer:init(chapter)
         end
     end, false, 0, false)
 
-    self:setTouchEnabled(true)
-
-    -- Start at step 1 immediately
+    -- Start hidden, then begin the chapter only after everything is visible
     self.stepIndex = 0
     self.isExiting = false
+    self.isFadingOut = false
     self.isTransitioning = false
+    self:setTouchEnabled(false)
 
-    self:nextStep()
+    self:fadeStoryElementsIn(function()
+        if self.isExiting then return end
+        self:setTouchEnabled(true)
+        self:nextStep()
+    end)
+end
+
+function StoryLayer:fadeStoryElementsIn(onComplete)
+    local nodes = {
+        self.dialogueBox,
+        self.nameLabel,
+        self.dialogueLabel,
+    }
+
+    local pending = 0
+
+    for _, key in ipairs(self.charOrder or {}) do
+        local entry = self.characters[key]
+        if entry and entry.sprite then
+            table.insert(nodes, entry.sprite)
+        end
+    end
+
+    for _, node in ipairs(nodes) do
+        if node then
+            node:stopAllActions()
+            node:setOpacity(0)
+            pending = pending + 1
+            node:runAction(CCFadeTo:create(STORY_FADE_DURATION, 255))
+        end
+    end
+
+    if pending == 0 then
+        if onComplete then onComplete() end
+        return
+    end
+
+    self:runAction(CCSequence:createWithTwoActions(
+        CCDelayTime:create(STORY_FADE_DURATION),
+        CCCallFunc:create(function()
+            if onComplete then onComplete() end
+        end)
+    ))
+end
+
+function StoryLayer:exitStoryLayer()
+    -- Normal story scenes already fade through replaceSceneWithFade.
+    if not isOverlay then
+        StoryLayer_BackToStartMenu()
+        return
+    end
+
+    if self.isFadingOut then return end
+    self.isFadingOut = true
+    self:setTouchEnabled(false)
+
+    local function fadeOut(node)
+        if node then
+            node:runAction(CCFadeTo:create(STORY_FADE_DURATION, 0))
+        end
+    end
+
+    fadeOut(self.dialogueBox)
+    fadeOut(self.nameLabel)
+    fadeOut(self.dialogueLabel)
+
+    for _, entry in pairs(self.characters or {}) do
+        if entry.active and entry.sprite then
+            fadeOut(entry.sprite)
+        end
+    end
+
+    self:runAction(CCSequence:createWithTwoActions(
+        CCDelayTime:create(STORY_FADE_DURATION),
+        CCCallFunc:create(function()
+            StoryLayer_BackToStartMenu()
+        end)
+    ))
 end
 
 function StoryLayer:applyPortrait(speakerKey, spriteName, mood)
@@ -227,13 +319,13 @@ function StoryLayer:nextStep()
 
     if not step then
         self.isExiting = true
-        StoryLayer_BackToStartMenu()
+        self:exitStoryLayer()
         return
     end
 
     if step.action == "exit_layer" then
         self.isExiting = true
-        StoryLayer_BackToStartMenu()
+        self:exitStoryLayer()
         return
     end
 
@@ -242,6 +334,13 @@ function StoryLayer:nextStep()
             self.isExiting = true
         end
         return
+    end
+
+    local change = step.changemood
+    local changed = change and self.characters[change.character]
+    if changed and changed.active then
+        changed.mood = change.mood
+        self:applyPortrait(change.character, changed.spriteName, changed.mood)
     end
 
     local function applyDialogueAndPortrait(onTypingDone)
@@ -307,6 +406,19 @@ function enterStoryLayer(chapter)
 
     storyScene:addChild(storyLayer)
     director.replaceSceneWithFade(storyScene, 1)
+end
+
+-- True while the layer sits on top of a paused match
+
+-- Called by StoryEvents with the scene it is about to push
+function openStoryDialogue(scene, module)
+    local chapter = require(module)
+    local storyLayer = StoryLayer:create()
+    storyLayer.chapter = chapter
+    hook.registerInitHandlerOnly(storyLayer)
+    scene:addChild(storyLayer)
+    isOverlay = true
+    return true -- C++ reads no return value as failure
 end
 
 -- Character enter/leave scenes
@@ -568,7 +680,7 @@ function StoryLayer:applyStepRoster(step)
                 spr:setOpacity(0)
                 self:addChild(spr, 5)
 
-                spr:runAction(CCFadeTo:create(0.2, 255))
+                spr:runAction(CCFadeTo:create(STORY_FADE_DURATION, 255))
                 entry.sprite = spr
             end
 
@@ -642,7 +754,7 @@ function StoryLayer:applyStepRoster(step)
                 local leavingSprite = entry.sprite
 
                 leavingSprite:runAction(CCSequence:createWithTwoActions(
-                    CCFadeTo:create(0.15, 0),
+                    CCFadeTo:create(STORY_FADE_DURATION, 0),
 
                     CCCallFunc:create(function()
                         leavingSprite:removeFromParentAndCleanup(true)
@@ -718,6 +830,7 @@ function StoryLayer:initInitialCharacters(initial)
         local frameName = makePortraitFrame(spriteName, mood)
         local spr = display.newSprite(frameName, pos.x, pos.y)
 
+        spr:setOpacity(0)
         self:addChild(spr, 5)
 
         self.characters[key] = {
@@ -922,6 +1035,13 @@ end
 
 function StoryLayer_BackToStartMenu()
     audio.playSound("Audio/Menu/cancel.ogg")
+
+    -- Over a match, leaving means going back to it
+    if isOverlay then
+        isOverlay = false
+        CCDirector:sharedDirector():popScene()
+        return
+    end
 
     local menuScene = CCScene:create()
     local menuLayer = StartMenu:create()

@@ -1141,8 +1141,42 @@ sprite:setDisplayFrame(frameNo)
 @return CCSpriteFrameCache
 
 ]]
+-- Failsafe for per-character UI art (Select / Skill screens): a character that
+-- has no "<Char>_select.png", "<Char>_skill1.png", ... uses Naruto's instead of
+-- failing to load. Names that aren't hero UI art are returned unchanged.
+local HERO_UI_FALLBACK = "Naruto"
+local HERO_UI_SUFFIXES = {
+    "_avator.png", "_select.png", "_half.png", "_font.png", "_small.png",
+    "_full.png", "_full2.png", "_rp.png", "_rpf.png", "_CutIn.png",
+    "_skill1.png", "_skill2.png", "_skill3.png", "_skill4.png", "_skill5.png",
+    "_label1.png", "_label2.png", "_label3.png", "_label4.png", "_label5.png",
+}
+local heroUIFallbackLogged = {}
+
+function display.heroFrameName(frameName)
+    if type(frameName) ~= "string" then return frameName end
+    if sharedSpriteFrameCache:spriteFrameByName(frameName) then
+        return frameName
+    end
+
+    for _, suffix in ipairs(HERO_UI_SUFFIXES) do
+        if #frameName > #suffix and string.sub(frameName, -#suffix) == suffix then
+            local fallback = HERO_UI_FALLBACK .. suffix
+            if sharedSpriteFrameCache:spriteFrameByName(fallback) then
+                if not heroUIFallbackLogged[frameName] then
+                    heroUIFallbackLogged[frameName] = true
+                    printInfo("UI art '%s' not found, using '%s'", frameName, fallback)
+                end
+                return fallback
+            end
+            break
+        end
+    end
+    return frameName
+end
+
 function display.newSpriteFrame(frameName)
-    local frame = sharedSpriteFrameCache:spriteFrameByName(frameName)
+    local frame = sharedSpriteFrameCache:spriteFrameByName(display.heroFrameName(frameName))
     if not frame then
         printError("display.newSpriteFrame() - invalid frameName %s", tostring(frameName))
     end

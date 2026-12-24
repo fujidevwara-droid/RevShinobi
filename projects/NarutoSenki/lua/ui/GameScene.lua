@@ -42,10 +42,10 @@ function GameScene:onLogo()
         listener = handler(self, GameScene.onLogoClick)
     })
     logo_btn:setAnchorPoint(0.5, 0.5)
+    logo_btn:setScale(0.4)
 
     self.logoMenu = ui.newMenu({logo_btn})
-    self.logoMenu:setPosition(display.width / 2, display.height -
-                                  logo_btn:getContentSize().height / 2)
+    self.logoMenu:setPosition(display.width / 2 + 7, display.height - 115)
     self.introLayer:addChild(self.logoMenu)
 
     audio.playSound(ns.menu.MENU_INTRO)

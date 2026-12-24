@@ -263,7 +263,12 @@ function SelectLayer:init()
     end
 
     local page_menu = ui.newMenu(self.pageButtons)
-    page_menu:alignItemsHorizontallyWithPadding(20)
+    local pageVertical, pagePadding = self:pageLayout()
+    if pageVertical then
+        page_menu:alignItemsVerticallyWithPadding(pagePadding)
+    else
+        page_menu:alignItemsHorizontallyWithPadding(pagePadding)
+    end
     page_menu:setPosition(width / 2 + 48, 42)
     self:addChild(page_menu, self:adjust('page_menu', page_menu, 10))
 
@@ -382,7 +387,7 @@ function SelectLayer:skin(id, default)
 end
 
 function SelectLayer:adjust(id, node, z)
-    local dx, dy = 0, 0
+    local dx, dy, s = 0, 0, 1
     if self.isArenaMode then
     elseif self.is1v1Mode then
     else
@@ -390,13 +395,61 @@ function SelectLayer:adjust(id, node, z)
     if dx ~= 0 or dy ~= 0 then
         node:setPosition(node:getPositionX() + dx, node:getPositionY() + dy)
     end
+    if s ~= 1 then
+        node:setScaleX(node:getScaleX() * s)
+        node:setScaleY(node:getScaleY() * s)
+    end
     return z
+end
+
+function SelectLayer:pageLayout()
+    if self.isArenaMode then
+    elseif self.is1v1Mode then
+    else
+    end
+    return false, 20
 end
 
 function SelectLayer:addCustomSprites()
     -- no sprites added
 end
 -- SELECTEDIT:END
+
+-- One team slot (the empty frame and its label) in a node of its own, so every slot can be moved and
+-- scaled separately (SelectLayer:adjust). x, y: where the slot's lower left corner goes; the label sits
+-- labelPad + 18 to the right of the frame and labelFrac of its height up.
+-- Returns the frame sprite, the label sprite and the frame's width.
+function SelectLayer:newTeamSlot(parent, id, x, y, labelPad, labelFrac)
+    local slot = display.newNode()
+    slot:setPosition(x, y)
+
+    local selector = display.newSprite(self:skin(id, '#unknow_select.png'))
+    selector:setAnchorPoint(0, 0)
+    slot:addChild(selector)
+
+    local size = selector:getContentSize()
+    local label = display.newSprite('#com_label.png')
+    label:setPosition(size.width + labelPad + 18, size.height * labelFrac)
+    slot:addChild(label)
+
+    parent:addChild(slot, self:adjust(id, slot, 0))
+    return selector, label, size.width
+end
+
+-- The label of a slot once its hero is confirmed ("ready"): com_label2.png unless the editor replaced it.
+function SelectLayer:setReadyLabel(label, id)
+    local image = self:skin(id .. '_ready', '#com_label2.png')
+    if string.byte(image) == 35 then -- first char is #
+        label:setDisplayFrame(display.newSpriteFrame(string.sub(image, 2)))
+        return
+    end
+    local texture = CCTextureCache:sharedTextureCache():addImage(image)
+    if texture then
+        local size = texture:getContentSize()
+        label:setTexture(texture)
+        label:setTextureRect(CCRect(0, 0, size.width, size.height))
+    end
+end
 
 function SelectLayer:initCustomSelectMode()
     log('Initial Custom Select Mode...')
@@ -425,53 +478,21 @@ function SelectLayer:initCustomSelectMode()
 
     local teamBg = display.newSprite(self:skin('team_bg', '#team_bg.png'), 0, 185)
     teamBg:setAnchorPoint(0, 0)
-    teamSelector:addChild(teamBg)
+    self:addChild(teamBg, self:adjust('team_bg', teamBg, 50))
 
-    -- init com selector 1
-    local comSelector1 = display.newSprite('#unknow_select.png', 2, 194)
-    comSelector1:setAnchorPoint(0, 0)
-    teamSelector:addChild(comSelector1)
-    self._comSelector1 = comSelector1
+    -- the com slots: each one has its own node (move / scale / images)
+    local x, y = 2, 194
+    local width
+    self._comSelector1, self._comLabel1, width =
+        self:newTeamSlot(teamSelector, 'team_slot1', x, y, 2, 1 / 2)
+    x = x + width + 40
+    self._comSelector2, self._comLabel2, width =
+        self:newTeamSlot(teamSelector, 'team_slot2', x, y, 2, 1 / 2)
 
-    self._comLabel1 = display.newSprite('#com_label.png')
-    self._comLabel1:setPosition(comSelector1:getPositionX() +
-                                    comSelector1:getContentSize().width + 2 + 18,
-                                comSelector1:getPositionY() +
-                                    comSelector1:getContentSize().height / 2)
-    teamSelector:addChild(self._comLabel1)
-
-    -- init com selector 2
-    local comSelector2 = display.newSprite('#unknow_select.png')
-    comSelector2:setAnchorPoint(0, 0)
-    comSelector2:setPosition(comSelector1:getPositionX() +
-                                 comSelector1:getContentSize().width + 40,
-                             comSelector1:getPositionY())
-    teamSelector:addChild(comSelector2)
-
-    self._comLabel2 = display.newSprite('#com_label.png')
-    self._comLabel2:setPosition(comSelector2:getPositionX() +
-                                    comSelector2:getContentSize().width + 2 + 18,
-                                comSelector2:getPositionY() +
-                                    comSelector2:getContentSize().height / 2)
-    teamSelector:addChild(self._comLabel2)
-    self._comSelector2 = comSelector2
-
-    -- init com selector 3
     if self.is4v4Mode then
-        local comSelector3 = display.newSprite('#unknow_select.png')
-        comSelector3:setAnchorPoint(0, 0)
-        comSelector3:setPosition(comSelector2:getPositionX() +
-                                     comSelector2:getContentSize().width + 40,
-                                 comSelector2:getPositionY())
-        teamSelector:addChild(comSelector3)
-
-        self._comLabel3 = display.newSprite('#com_label.png')
-        self._comLabel3:setPosition(comSelector3:getPositionX() +
-                                        comSelector3:getContentSize().width + 3 +
-                                        18, comSelector3:getPositionY() +
-                                        comSelector3:getContentSize().height / 3)
-        teamSelector:addChild(self._comLabel3)
-        self._comSelector3 = comSelector3
+        x = x + width + 40
+        self._comSelector3, self._comLabel3 =
+            self:newTeamSlot(teamSelector, 'team_slot3', x, y, 3, 1 / 3)
     end
 
     self:addChild(teamSelector, self:adjust('team_slots', teamSelector, 50))
@@ -484,18 +505,10 @@ function SelectLayer:initCustomSelectMode1v1()
 
     local teamBg = display.newSprite(self:skin('team_bg', '#team_bg.png'), 0, 185)
     teamBg:setAnchorPoint(0, 0)
-    teamSelector:addChild(teamBg)
+    self:addChild(teamBg, self:adjust('team_bg', teamBg, 50))
 
-    local comSelector1 = display.newSprite('#unknow_select.png', 2, 194)
-    comSelector1:setAnchorPoint(0, 0)
-    teamSelector:addChild(comSelector1)
-    self._comSelector1 = comSelector1
-
-    self._comLabel1 = display.newSprite('#com_label.png')
-    self._comLabel1:setPosition(
-        comSelector1:getPositionX() + comSelector1:getContentSize().width + 2 + 18,
-        comSelector1:getPositionY() + comSelector1:getContentSize().height / 2)
-    teamSelector:addChild(self._comLabel1)
+    self._comSelector1, self._comLabel1 =
+        self:newTeamSlot(teamSelector, 'team_slot1', 2, 194, 2, 1 / 2)
 
     self:addChild(teamSelector, self:adjust('team_slots', teamSelector, 50))
 end
@@ -507,24 +520,14 @@ function SelectLayer:initCustomSelectModeArena()
 
     local teamBg = display.newSprite(self:skin('team_bg', '#team_bg.png'), 0, 185)
     teamBg:setAnchorPoint(0, 0)
-    teamSelector:addChild(teamBg)
+    self:addChild(teamBg, self:adjust('team_bg', teamBg, 50))
 
-    local function addSlot(x, y)
-        local selector = display.newSprite('#unknow_select.png', x, y)
-        selector:setAnchorPoint(0, 0)
-        teamSelector:addChild(selector)
-
-        local label = display.newSprite('#com_label.png')
-        label:setPosition(x + selector:getContentSize().width + 2 + 18,
-                          y + selector:getContentSize().height / 2)
-        teamSelector:addChild(label)
-        return selector, label
-    end
-
-    local x1, y = 2, 194
-    self._allySelector1, self._allyLabel1 = addSlot(x1, y)
-    local width1 = self._allySelector1:getContentSize().width
-    self._allySelector2, self._allyLabel2 = addSlot(x1 + width1 + 40, y)
+    local x, y = 2, 194
+    local width
+    self._allySelector1, self._allyLabel1, width =
+        self:newTeamSlot(teamSelector, 'team_slot1', x, y, 2, 1 / 2)
+    self._allySelector2, self._allyLabel2 =
+        self:newTeamSlot(teamSelector, 'team_slot2', x + width + 40, y, 2, 1 / 2)
 
     self:addChild(teamSelector, self:adjust('team_slots', teamSelector, 50))
 end
@@ -689,8 +692,7 @@ function SelectLayer:setSelected(btn)
 
             self._allyLabel1:stopAllActions()
             self._allyLabel1:setOpacity(255)
-            self._allyLabel1:setDisplayFrame(
-                display.newSpriteFrame('com_label2.png'))
+            self:setReadyLabel(self._allyLabel1, 'team_slot1')
 
             -- the second slot takes over the blinking
             self._allyLabel2:runAction(seq)
@@ -705,8 +707,7 @@ function SelectLayer:setSelected(btn)
 
             self._allyLabel2:stopAllActions()
             self._allyLabel2:setOpacity(255)
-            self._allyLabel2:setDisplayFrame(
-                display.newSpriteFrame('com_label2.png'))
+            self:setReadyLabel(self._allyLabel2, 'team_slot2')
 
             self._selectImg:removeFromParent()
             self._selectImg = nil
@@ -721,8 +722,7 @@ function SelectLayer:setSelected(btn)
 
             self._comLabel1:stopAllActions()
             self._comLabel1:setOpacity(255)
-            self._comLabel1:setDisplayFrame(
-                display.newSpriteFrame('com_label2.png'))
+            self:setReadyLabel(self._comLabel1, 'team_slot1')
 
             -- One opponent is all a 1 VS 1 needs: nothing left to pick.
             if self.is1v1Mode then
@@ -740,8 +740,7 @@ function SelectLayer:setSelected(btn)
 
             self._comLabel2:stopAllActions()
             self._comLabel2:setOpacity(255)
-            self._comLabel2:setDisplayFrame(
-                display.newSpriteFrame('com_label2.png'))
+            self:setReadyLabel(self._comLabel2, 'team_slot2')
         end
     elseif not self._com3Select then
         self._comSelector3:setDisplayFrame(
@@ -753,8 +752,7 @@ function SelectLayer:setSelected(btn)
 
             self._comLabel3:stopAllActions()
             self._comLabel3:setOpacity(255)
-            self._comLabel3:setDisplayFrame(
-                display.newSpriteFrame('com_label2.png'))
+            self:setReadyLabel(self._comLabel3, 'team_slot3')
 
             self._selectImg:removeFromParent()
             self._selectImg = nil

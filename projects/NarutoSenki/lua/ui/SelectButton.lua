@@ -1,10 +1,18 @@
 --
 -- SelectButton
 --
+local skinList = {
+    Naruto = 'NarutoSR',
+    Tobi  = {'Tobi2', 'TobiB'},
+}
+
 local unsupportedList = {
     -- Here are not supported or in dev characters
 }
 
+local comingSoonList = {
+    madara = true -- on the roster grid, but no sprites or data yet
+}
 -- init values to lower case
 for k, v in pairs(unsupportedList) do unsupportedList[k] = string.lower(v) end
 
@@ -64,6 +72,7 @@ end
 
 function SelectButton:create(image)
     local button = SelectButton.new()
+    image = display.heroFrameName(image) -- missing hero art falls back to Naruto's
     button:loadTextures(image, image, nil, UI_TEX_TYPE_PLIST)
     button:setAnchorPoint(CCPoint(0, 0))
     return button
@@ -137,13 +146,6 @@ function SelectButton:spriteToGrey()
     self:addChild(black)
 end
 
--- Skin cycling. A value can be a single name ("NarutoSR") or a list of names
--- for characters with more than one alternate skin. The cycle always includes
--- the base name as step 0: Naruto -> NarutoSR -> Naruto.
-local skinList = {
-    Naruto = 'NarutoSR'
-}
-
 -- Returns { baseCharName, skin1, skin2, ... } or nil if the hero has no skins.
 local function getSkinCycle(baseCharName)
     if not baseCharName then return nil end
@@ -183,8 +185,8 @@ function SelectButton:cycleSkin()
     local nextName = cycle[(currentIdx % #cycle) + 1]
 
     self._charName = nextName
-    self:loadTextures(nextName .. '_select.png', nextName .. '_select.png',
-                      nil, UI_TEX_TYPE_PLIST)
+    local selectImage = display.heroFrameName(nextName .. '_select.png')
+    self:loadTextures(selectImage, selectImage, nil, UI_TEX_TYPE_PLIST)
 
     if save.isVoice() then
         audio.stopAllSounds()
@@ -201,13 +203,6 @@ function SelectButton:isUnlockedCharacter()
     log('Character %s is locked', self._charName)
     return false
 end
-
--- Heroes that exist in the roster data but are not playable yet. They are
--- shown in greyscale (there is nothing to unlock, so no lock overlay) and give
--- the plain 'LimitedChar' tip instead of the unlock popup.
-local comingSoonList = {
-    madara = true -- on the roster grid, but no sprites or data yet
-}
 
 function ns.addComingSoonCharacter(name)
     if name ~= nil then comingSoonList[string.lower(name)] = true end
