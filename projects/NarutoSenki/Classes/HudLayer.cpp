@@ -561,7 +561,8 @@ void MiniIcon::updateMap(Ref *sender)
 			if (isDuelMode() && !poster->isGuardian())
 			{
 				const char *iconName = poster->isPlayer() ? "player_icon.png"
-					: (poster->getGroup() == getGameLayer()->playerGroup ? "com_icon.png" : "enemy_icon.png");
+					: (poster->getGroup() == getGameLayer()->playerGroup ? "com_icon.png"
+					: (isStoryMode() ? "guardian_icon.png" : "enemy_icon.png"));
 				if (auto iconFrame = getSpriteFrame(iconName))
 					setDisplayFrame(iconFrame);
 			}
@@ -1167,11 +1168,23 @@ void HudLayer::initHeroInterface()
 	_isInitPlayerHud = true;
 }
 
+MiniIcon *HudLayer::addStoryIcon(const char *frameName, Vec2 position)
+{
+	if (!miniLayer)
+		return nullptr;
+	auto icon = MiniIcon::create(frameName, false);
+	icon->setAnchorPoint(Vec2(0.5f, 0));
+	icon->_delegate = miniLayer;
+	miniLayer->addChild(icon);
+	icon->updatePosition(position);
+	return icon;
+}
+
 void HudLayer::addStoryEnemyIcon(CharacterBase *enemy)
 {
 	if (!miniLayer)
 		return;
-	auto icon = MiniIcon::create("enemy_icon.png", true);
+	auto icon = MiniIcon::create("guardian_icon.png", true);
 	icon->_delegate = miniLayer;
 	miniLayer->addChild(icon);
 	icon->updatePosition(enemy->getPosition());
@@ -1363,8 +1376,8 @@ void HudLayer::onDuelEnemySwapped(int slot, const string &nowOnField, const stri
 
 		// A fallen enemy hero stays on the bench display, greyed out.
 		const bool fallen = getGameLayer()->duel().side(false).hasFallen(benchedKey);
-		icon->setColor(fallen ? Color3B(90, 90, 90) : Color3B(255, 255, 255));
-	}
+        icon->setColor(fallen ? Color3B{90, 90, 90} : Color3B{255, 255, 255});
+    }
 
 	setEnemyHPLose(hpPercent);
 }

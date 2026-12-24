@@ -4948,6 +4948,12 @@ bool CharacterBase::checkHasMovement()
 
 void CharacterBase::idle()
 {
+	// A walking hunter is not stopped by its own AI only to set off again right
+	// after: that restarted the walk animation every tick. pressHuntTarget() decides.
+	// The same for a swing in progress: stopping it only started it over.
+	if (_isHunterThinking && (_state == State::WALK || _state == State::NATTACK))
+		return;
+
 	if (_state != State::IDLE && _state != State::DEAD)
 	{
 		_state = State::IDLE;
@@ -5003,6 +5009,11 @@ void CharacterBase::walk(Vec2 direction)
 	// Holding the ramen button in the arena: standing still is the one thing
 	// charging asks for. (The held joystick keeps asking; it is just ignored.)
 	if (_isHoldingChakraCharge)
+		return;
+
+	// A hunting fighter's own AI does not walk out of its swing: it was cancelled and
+	// started again every tick.
+	if (_isHunterThinking && _state == State::NATTACK)
 		return;
 
 	// Only truly AI-driven non-player bodies may walk out of a basic attack;
@@ -6125,6 +6136,110 @@ bool CharacterBase::checkBase()
 	return false;
 }
 
+bool CharacterBase::isHunterAI()
+{
+	if (!isDuelMode() || !isPlayerOrCom() || isGuardian() || (isActivePlayerBody() && !_isAI))
+		return false;
+	// A Story enemy only hunts once it has been set on the player.
+	return !isStoryMode() || _storyHunter || _group == getGameLayer()->currentPlayer->_group;
+}
+
+// The nearest opposing fighter on this map. Unlike findEnemy, being invincible or
+// hidden does not make it forgotten.
+CharacterBase* CharacterBase::huntTarget()
+{
+	CharacterBase* nearest = nullptr;
+	float best = 0.0f;
+	for (auto hero : getGameLayer()->_CharacterArray)
+	{
+		if (hero->_group == _group || !hero->isPlayerOrCom() || hero->_state == State::DEAD ||
+			hero->_stageId != _stageId || hero->_isBenched || hero->_isArenaHusk)
+			continue;
+		const float distance = hero->getPosition().getDistance(getPosition());
+		if (!nearest || distance < best)
+		{
+			nearest = hero;
+			best = distance;
+		}
+	}
+	return nearest;
+}
+
+// Against an opponent that is invisible, invincible or using skill 5: no attacking.
+// Too close, back off to somewhere between 96 and 160 pixels; then wait in idle.
+bool CharacterBase::keepDistanceFromThreat()
+{
+	constexpr float kTooClose = 96.0f;
+
+	if (!isHunterAI() || _isControlled || !isFreeState())
+		return false;
+	auto target = huntTarget();
+	if (!target || (target->_isVisable && !target->_isInvincible && target->_state != State::O2ATTACK))
+	{
+		_hunterGap = 0.0f;
+		return false;
+	}
+
+	const Vec2 sp = target->getPosition() - getPosition();
+	const float distanceX = abs(sp.x);
+	if (_hunterGap == 0.0f && distanceX < kTooClose)
+	{
+		setRand();
+		_hunterGap = 112.0f + random(32); // how far this one wants to be
+	}
+
+	if (distanceX < _hunterGap)
+	{
+		float minX = stage().originX + tileW() * 2;
+		float maxX = stage().originX + (mapTilesX() - 2) * tileW();
+		if (inArena())
+		{
+			const auto arena = getGameLayer()->arenaBounds(stage());
+			minX = arena.minX + tileW();
+			maxX = arena.maxX - tileW();
+		}
+		const float away = sp.x > 0 ? -1.0f : 1.0f;
+		if (!((away < 0 && getPositionX() <= minX) || (away > 0 && getPositionX() >= maxX)))
+		{
+			walk(Vec2(away, 0.0f));
+			return true;
+		}
+	}
+
+	// Far enough, or cornered.
+	_hunterGap = 0.0f;
+	changeSide(sp);
+	idle();
+	return true;
+}
+
+// After the fighter's own AI had its turn: if it did not start an attack, it closes
+// in, or attacks when already in reach.
+void CharacterBase::pressHuntTarget()
+{
+	if (!isHunterAI() || _isControlled || (_state != State::IDLE && _state != State::WALK))
+		return;
+	auto target = huntTarget();
+	if (!target || target->_isInvincible)
+	{
+		idle(); // nobody to go after
+		return;
+	}
+
+	const float targetY = target->_originY ? target->_originY : target->getPositionY();
+	const Vec2 sp = Vec2(target->getPositionX(), targetY) - getPosition();
+	if (abs(sp.x) > 48 || abs(sp.y) > 24)
+	{
+		// Almost straight above or below: no sideways part, or it keeps turning around.
+		walk(Vec2(abs(sp.x) > 8 ? sp.x : 0.0f, sp.y).getNormalized());
+	}
+	else
+	{
+		changeSide(sp);
+		attack(NAttack);
+	}
+}
+
 // [For AI] 血量充足后，使AI前进
 void CharacterBase::stepOn()
 {
@@ -6162,7 +6277,7 @@ void CharacterBase::stepOn()
 // [For AI] 使AI撤退，只有横向移动方向
 bool CharacterBase::stepBack()
 {
-	if (_isControlled)
+	if (_isControlled || isHunterAI())
 		return false;
 	Vec2 moveDirection;
 
@@ -6202,7 +6317,7 @@ bool CharacterBase::stepBack()
 // [For AI] 使AI撤退
 bool CharacterBase::stepBack2()
 {
-	if (_isControlled)
+	if (_isControlled || isHunterAI())
 		return false;
 
 	Vec2 moveDirection;

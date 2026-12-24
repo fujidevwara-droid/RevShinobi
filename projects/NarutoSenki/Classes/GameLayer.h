@@ -141,6 +141,18 @@ public:
 	void onGear();
 	void onInteract(); // Story: the interact button
 	void changeStoryMap(const string &name, bool arena);
+	// Story map transfer: fade to black, swap the map behind it, fade back in.
+	void tickStoryTransfer(float dt);
+	enum class StoryTransfer
+	{
+		None,
+		FadingOut, // going to black
+		Revealing  // map swapped, fade in on the next frame
+	};
+	StoryTransfer _storyTransfer = StoryTransfer::None;
+	float _storyTransferTimer = 0.0f;
+	string _storyNextMap;
+	bool _storyNextArena = false;
 	void playGameOpeningAnimation(float dt);
 	void onGameStart(float dt);
 	void onGameOver(bool isWin);

@@ -170,6 +170,8 @@ public:
 	// Story: minimap icons of enemies that are spawned (and removed) during the match.
 	void addStoryEnemyIcon(CharacterBase *enemy);
 	void removeStoryEnemyIcon(int charId);
+	// Story: a minimap icon its owner places itself (flogs, interact NPCs). May be null.
+	MiniIcon *addStoryIcon(const char *frameName, Vec2 position);
 
 	void costCKR(uint32_t value, bool isCKR2);
 	void setCoin(const char *value);

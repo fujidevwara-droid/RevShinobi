@@ -835,6 +835,13 @@ protected:
 	bool				stepBack();
 	bool				stepBack2();
 	bool				checkRetri();
+	// Duels, Arcade and Story: AI fighters never run away and never lose their opponent.
+	bool				isHunterAI();
+	CharacterBase*		huntTarget();
+	bool				keepDistanceFromThreat(); // true: it took this AI tick
+	void				pressHuntTarget();
+	bool				_isHunterThinking = false; // its own AI is picking an action
+	float				_hunterGap = 0.0f;		   // backing off until this far; 0: not backing off
 	void				stepOn();
 	void				changeSide(Vec2 sp);
 

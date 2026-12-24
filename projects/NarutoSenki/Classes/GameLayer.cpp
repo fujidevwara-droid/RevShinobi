@@ -1198,6 +1198,7 @@ void GameLayer::updateViewPoint(float dt)
 		setZoomFocus(nullptr);
 	_shake.update(dt);
 	_veil.update(dt);
+	tickStoryTransfer(dt);
 	_invert.update(dt);
 	_swirl.update(dt);
 	_mapChange->tick(dt);
@@ -1468,14 +1469,50 @@ void GameLayer::resumeFromPause()
 	_isPause = false;
 }
 
+namespace
+{
+constexpr float kStoryFadeOut = 0.35f; // to black
+constexpr float kStoryHold = 0.15f;	   // black, with the new map in place
+constexpr float kStoryFadeIn = 0.35f;  // back from black
+} // namespace
+
 void GameLayer::onInteract()
 {
-	if (!isStoryMode())
+	if (!isStoryMode() || _storyTransfer != StoryTransfer::None)
 		return;
 	auto events = static_cast<StoryEvents *>(getChildByTag(StoryEvents::kTag));
 	IGameModeHandler::MapChoice next;
 	if (events && events->interact(next))
-		changeStoryMap(next.name, next.arena);
+	{
+		_storyNextMap = next.name;
+		_storyNextArena = next.arena;
+		_storyTransfer = StoryTransfer::FadingOut;
+		_storyTransferTimer = kStoryFadeOut;
+		// The long hold only keeps the screen black until the swap is done.
+		_veil.triggerFade(0, 0, 0, 255, kStoryFadeOut, 5.0f, kStoryFadeIn);
+	}
+}
+
+void GameLayer::tickStoryTransfer(float dt)
+{
+	if (_storyTransfer == StoryTransfer::FadingOut)
+	{
+		_storyTransferTimer -= dt;
+		// Black is set again here, in case another veil replaced ours.
+		if (_storyTransferTimer <= 0.0f)
+		{
+			_veil.triggerFade(0, 0, 0, 255, 0.0f, 5.0f, kStoryFadeIn);
+			changeStoryMap(_storyNextMap, _storyNextArena);
+			_storyTransfer = StoryTransfer::Revealing;
+		}
+	}
+	else if (_storyTransfer == StoryTransfer::Revealing)
+	{
+		// Started a frame late on purpose: that frame's long dt (loading the map)
+		// would otherwise eat the fade in.
+		_veil.triggerFade(0, 0, 0, 255, 0.0f, kStoryHold, kStoryFadeIn);
+		_storyTransfer = StoryTransfer::None;
+	}
 }
 
 // Swaps the Story map in place (heroes keep their HP and chakra) and puts the player on
