@@ -717,8 +717,15 @@ public:
 		if (_isAIChargingChakra)
 			return;
 
+		// An opponent that cannot be hit is only kept at a distance.
+		if (keepDistanceFromThreat())
+			return;
+
 		// Not check nullable reference
+		_isHunterThinking = isHunterAI();
 		aiHandler();
+		_isHunterThinking = false;
+		pressHuntTarget();
 		// proxy->perform(this);
 	}
 
