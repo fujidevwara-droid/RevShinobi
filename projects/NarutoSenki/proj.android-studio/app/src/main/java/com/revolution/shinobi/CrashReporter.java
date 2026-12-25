@@ -1,4 +1,4 @@
-package com.proj.narsen;
+package com.revolution.shinobi;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;

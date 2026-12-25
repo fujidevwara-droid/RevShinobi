@@ -1,4 +1,4 @@
-package com.proj.narsen;
+package com.revolution.shinobi;
 
 import android.content.Context;
 import android.os.Bundle;
@@ -12,6 +12,7 @@ public class NarutoSenki extends Cocos2dxActivity{
 		CrashReporter.install(this);
 		super.onCreate(savedInstanceState);
 		getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+		NetBridge.test(this, "ws://192.168.100.6:8080"); // TEMP: put your PC's IPv4 address here
 	}
 
 	public Cocos2dxGLSurfaceView onCreateGLSurfaceView() {

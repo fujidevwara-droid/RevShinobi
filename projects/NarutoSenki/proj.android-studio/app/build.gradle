@@ -6,7 +6,7 @@ plugins {
 def masterRoot = file("../../../../").absolutePath
 
 android {
-    namespace 'com.proj.narsen'
+    namespace 'com.revolution.shinobi'
     compileSdk 34
     ndkVersion "21.4.7075529"  
     defaultConfig {
@@ -69,6 +69,7 @@ android {
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.9.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation fileTree(dir: 'src/main/jniLibs', include: ['*.jar'])
 }
 

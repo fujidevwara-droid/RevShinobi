@@ -1,4 +1,4 @@
-package com.proj.narsen.video;
+package com.revolution.shinobi.video;
 
 import android.graphics.SurfaceTexture;
 import android.media.MediaCodecList;
