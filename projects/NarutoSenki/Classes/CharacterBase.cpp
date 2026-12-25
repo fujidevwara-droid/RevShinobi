@@ -177,7 +177,7 @@ void CharacterBase::updateDataByLVOnly()
 	if (_level >= 2)
 	{
 		_isCanOugis1 = true;
-		if (isPlayer())
+		if (isLocalPlayer())
 		{
 			getGameLayer()->setCKRLose(false);
 			getGameLayer()->removeOugisMark(1);
@@ -195,7 +195,7 @@ void CharacterBase::updateDataByLVOnly()
 	if (_level >= 4)
 	{
 		_isCanOugis2 = true;
-		if (isPlayer())
+		if (isLocalPlayer())
 		{
 			getGameLayer()->setCKRLose(true);
 			getGameLayer()->removeOugisMark(2);
@@ -750,7 +750,7 @@ void CharacterBase::acceptAttack(Ref* object)
 									}
 								}
 
-								if (attacker->isPlayer() && attacker->hearts > 0)
+								if (attacker->isHumanControlled() && attacker->hearts > 0)
 								{
 									int monCount = 0;
 									for (auto mo : attacker->getMonsterArray())
@@ -1743,19 +1743,19 @@ void CharacterBase::setDamage(CharacterBase* attacker, const string& effectType,
 			currentAttacker->increaseAllCkrs(combatChakra(gainValue));
 	}
 
-	if (isPlayer() || (isNotTower() &&
+	if (isLocalPlayer() || (isNotTower() &&
 		abs((getPosition() - getGameLayer()->currentPlayer->getPosition()).x) < winSize.width / 2))
 	{
 		// create damage value display
 		bool _isDisplay = false;
 
-		if (attacker->isPlayer() || isPlayer())
+		if (attacker->isLocalPlayer() || isLocalPlayer())
 		{
 			_isDisplay = true;
 		}
 		if (attacker->_master)
 		{
-			if (attacker->_master->isPlayer())
+			if (attacker->_master->isLocalPlayer())
 				_isDisplay = true;
 		}
 
@@ -1868,7 +1868,7 @@ void CharacterBase::removeDamageDisplay(CCNode* damageDisplay)
 
 void CharacterBase::setDamgeEffect(const string& type)
 {
-	if (isPlayer() || abs((getPosition() - getGameLayer()->currentPlayer->getPosition()).x) < winSize.width / 2)
+	if (isLocalPlayer() || abs((getPosition() - getGameLayer()->currentPlayer->getPosition()).x) < winSize.width / 2)
 	{
 		if (damageEffectCount < 2)
 		{
@@ -2130,7 +2130,7 @@ void CharacterBase::setSwitchChar(const string& name)
 	if (_hpBar)
 		_hpBar->setPositionY(getHeight());
 
-	if (isPlayer())
+	if (isLocalPlayer())
 		getGameLayer()->setHPLose(getHpPercent());
 
 	onSwitchedChar(name);
@@ -2381,7 +2381,7 @@ void CharacterBase::setMapChange(const string& args)
 
 void CharacterBase::setSkillEffect(const string& type)
 {
-	if (isPlayer() ||
+	if (isLocalPlayer() ||
 		abs((getPosition() - getGameLayer()->currentPlayer->getPosition()).x) < winSize.width / 2)
 	{
 		Effect* ef = Effect::create(type, this);
@@ -2502,7 +2502,7 @@ bool CharacterBase::setGear(GearType type)
 			_sAttackCD2 -= 5;
 			_sAttackCD3 -= 5;
 
-			if (isPlayer())
+			if (isLocalPlayer())
 			{
 				getGameLayer()->getHudLayer()->skill1Button->setCD(_sAttackCD1 * 1000);
 				getGameLayer()->getHudLayer()->skill2Button->setCD(_sAttackCD2 * 1000);
@@ -2556,7 +2556,7 @@ void CharacterBase::useGear(GearType type)
 				addChild(_speedItemEffect);
 
 				scheduleOnce(schedule_selector(CharacterBase::enableGear00), 15.0f);
-				if (isPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
+				if (isLocalPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
 					setOpacity(150);
 				else
 					setVisible(false);
@@ -2611,7 +2611,7 @@ void CharacterBase::useGear(GearType type)
 				scheduleOnce(schedule_selector(CharacterBase::disableGear2), 1.0f);
 				setSound("Audio/Effect/poof2.ogg");
 
-				if (isPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
+				if (isLocalPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
 					setOpacity(150);
 				else
 					setVisible(false);
@@ -2747,7 +2747,7 @@ void CharacterBase::setSound(const string& file)
 	if (UserDefault::sharedUserDefault()->getBoolForKey("isVoice"))
 	{
 		bool _isPlayable = false;
-		if (isPlayer() ||
+		if (isLocalPlayer() ||
 			abs((getPosition() - getGameLayer()->currentPlayer->getPosition()).x) < winSize.width / 2)
 		{
 			_isPlayable = true;
@@ -3151,7 +3151,7 @@ void CharacterBase::applyBuff(const string& buffType, int buffValue, float buffS
 	}
 	else if (buffType == "stBuff")
 	{
-		if (isPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
+		if (isLocalPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
 			setOpacity(150);
 		else
 			setVisible(false);
@@ -3466,7 +3466,7 @@ void CharacterBase::dehealBuff(float dt)
 	else
 		setDamage(_slayer, "c_hit", _dehealBuffValue, false);
 
-	if (isPlayer())
+	if (isLocalPlayer())
 		getGameLayer()->setHPLose(getHpPercent());
 }
 
@@ -3491,7 +3491,7 @@ void CharacterBase::lostBlood(float dt)
 
 	setDamage(_slayer, "c_hit", lostBloodValue, false);
 
-	if (isPlayer())
+	if (isLocalPlayer())
 		getGameLayer()->setHPLose(getHpPercent());
 }
 
@@ -3600,7 +3600,7 @@ void CharacterBase::poisonTick(float dt)
 		}
 	}
 
-	if (isPlayer())
+	if (isLocalPlayer())
 		getGameLayer()->setHPLose(getHpPercent());
 
 	if (--poisonTicksLeft <= 0)
@@ -4261,7 +4261,7 @@ void CharacterBase::setMon(const string& monName)
 		_monsterArray.push_back(monster);
 		monster->attack(NAttack);
 
-		if (isPlayer())
+		if (isLocalPlayer())
 		{
 			getGameLayer()->getHudLayer()->skill1Button->setLock();
 		}
@@ -4655,7 +4655,7 @@ void CharacterBase::setTransform()
 		_sAttackCD3 -= 5;
 	}
 
-	if (isPlayer())
+	if (isLocalPlayer())
 		getGameLayer()->setHPLose(getHpPercent());
 }
 
@@ -5503,7 +5503,7 @@ void CharacterBase::dead()
 	unschedule(schedule_selector(CharacterBase::setAI));
 	unschedule(schedule_selector(CharacterBase::disableHpBar));
 
-	if (isPlayer())
+	if (isLocalPlayer())
 	{
 		getGameLayer()->setSkillFinish(false);
 		getGameLayer()->getHudLayer()->hpLabel->setString("0");
@@ -5672,7 +5672,7 @@ static bool isMasterControlledUnit(CharacterBase *c)
 
 void CharacterBase::refreshTeamBarColor()
 {
-	if (!_hpBar || isPlayer())
+	if (!_hpBar || isLocalPlayer())
 		return;
 
 	if (getGroup() != getGameLayer()->playerGroup)

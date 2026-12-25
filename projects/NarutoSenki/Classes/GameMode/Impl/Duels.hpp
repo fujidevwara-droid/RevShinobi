@@ -55,7 +55,7 @@ public:
 
 	void onInitHeros() override
 	{
-		initHeros(1, 1, nullptr, Group::Konoha);
+		initHeros(1, 1, nullptr, Group::Konoha); // Konoha spawns on the left
 
 		// This handler outlives a single match, so start from a clean slate.
 		playerBench.clear();
@@ -139,6 +139,8 @@ public:
 protected:
 	// How much the levelled-up max HP is multiplied by.
 	virtual uint32_t hpMultiplier(bool playerSide) { return 2; }
+
+	bool keepsPlayerGroup() const override { return true; }
 
 	// Runs right after initHeros(): may force or re-roll the enemy duelist.
 	virtual void arrangeEnemy() {}

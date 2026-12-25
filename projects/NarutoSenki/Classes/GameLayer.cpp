@@ -27,6 +27,7 @@ void BattleRuntimeSystem::onGameStart(GameLayer* layer, bool skipInitFlogs, floa
 		return;
 
 	layer->_isStarted = true;
+	SyncTest::restart();
 	layer->getHudLayer()->openingSprite->removeFromParent();
 	layer->getHudLayer()->openingSprite = nullptr;
 	layer->schedule(schedule_selector(GameLayer::updateGameTime), 1.0f);
@@ -182,6 +183,7 @@ GameLayer::GameLayer()
 	_spawnSystem = std::make_unique<SpawnSystem>();
 	_sessionState = std::make_unique<SessionState>();
 	_duel = std::make_unique<DuelSystem>(this);
+	SyncTest::restart();
 
 	mapId = 0;
 
@@ -484,8 +486,44 @@ void GameLayer::monOnTrappedTrap(CharacterBase *executor, const string &monName)
 
 void GameLayer::allyEnterTrap(CharacterBase *executor, const string &monName)
 {
+	if (!_trap)
+		return;
+	// In the arena the allies are benched, not out on the map: they are summoned instead.
+	if (isDuelMode())
+	{
+		if (_trap->canSummonBench(executor))
+			_duel->summonBench(executor, _trap->trapStageId(), monName);
+		return;
+	}
+	_trap->pullAlly(executor, monName);
+}
+
+bool GameLayer::trapAllowsSwap(CharacterBase *out, CharacterBase *in) const
+{
+	return !_trap || _trap->allowsSwap(out, in);
+}
+
+void GameLayer::trapBeforeSwap(CharacterBase *out)
+{
 	if (_trap)
-		_trap->pullAlly(executor, monName);
+		_trap->beforeSwap(out);
+}
+
+void GameLayer::trapAfterSwap(CharacterBase *in)
+{
+	if (_trap)
+		_trap->afterSwap(in);
+}
+
+void GameLayer::trapUnlockAlly(CharacterBase *ally)
+{
+	if (_trap)
+		_trap->unlockAlly(ally);
+}
+
+CharacterBase *GameLayer::trapCaster() const
+{
+	return _trap ? _trap->trapCaster() : nullptr;
 }
 
 void GameLayer::trapHit(CharacterBase *caster, CharacterBase *victim)
@@ -1198,6 +1236,7 @@ void GameLayer::updateViewPoint(float dt)
 		setZoomFocus(nullptr);
 	_shake.update(dt);
 	_veil.update(dt);
+	SyncTest::tick(this);
 	tickStoryTransfer(dt);
 	_invert.update(dt);
 	_swirl.update(dt);

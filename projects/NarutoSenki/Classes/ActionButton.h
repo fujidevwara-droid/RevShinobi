@@ -57,6 +57,7 @@ public:
 	// makes sure it counts back down. Setting the time count directly would
 	// leave it stuck, because only a click ever schedules the countdown.
 	void applyMinCooldown(uint32_t minMs);
+	void restartCooldown(uint32_t ms); // this once only: the normal CD stays as it is
 
 	// Arena only: holding the ramen button charges the shared chakra pool
 	// (see Systems/DuelChakra.hpp). The press is consumed, nothing is healed.

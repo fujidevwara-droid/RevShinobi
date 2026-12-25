@@ -356,12 +356,76 @@ public:
 		return all;
 	}
 
+	// ---- summoning the bench (TobiB inside his own dimension) -------------
+	// One living benched ally of `executor`'s side appears beside it inside the trap map,
+	// does its skill4 for free and leaves again. It takes no hits and has no AI meanwhile.
+	// Once gone it can be switched to inside the trap map. No ally = nothing happens.
+	// It is picked at random, from those not yet summoned in this trap map if there are any.
+	void summonBench(CharacterBase *executor, int stageId, const std::string &monName)
+	{
+		const bool playerSide = isPlayerSide(executor);
+		Side &s = side(playerSide);
+		const Vec2 at = executor->getPosition();
+		const bool flipped = executor->_isFlipped;
+		std::vector<Hero *> fresh, again;
+
+		for (const std::string &key : s.bench)
+		{
+			Hero *hero = findLiving(s, key);
+			if (!hero || !hero->_isBenched || hero->isVisible() || isCaptive(hero) || hero == husk(playerSide))
+				continue;
+			// Only an already summoned ally can be swapped with the hero that made the trap.
+			(_owner->trapAllowsSwap(_owner->trapCaster(), hero) ? again : fresh).push_back(hero);
+		}
+
+		const std::vector<Hero *> &choices = fresh.empty() ? again : fresh;
+		if (choices.empty())
+			return;
+		setRand();
+		Hero *hero = choices[random(static_cast<int>(choices.size()))];
+
+		// Just behind the one that used the skill.
+		const Vec2 pos(at.x + (flipped ? 40.0f : -40.0f), at.y);
+
+		std::erase(_benched, hero);
+		hero->_stageId = stageId;
+		hero->leaveBench(pos, flipped);
+		hero->setRole(Role::Com);
+		hero->_isAI = false;
+		if (!monName.empty())
+			executor->spawnEffectMon(monName, pos, stageId, flipped, executor);
+
+		_summoned.push_back(hero);
+
+		const uint32_t pool = chakra(playerSide);
+		hero->_isCanOugis1 = true;
+		hero->attack(OUGIS1);
+		setChakra(playerSide, pool); // the entrance costs nothing
+
+		// Stays visible until its skill is over, then goes (see finishBench).
+		bench(hero);
+	}
+
+	// Whether the human may switch to the hero in bench slot `slot` right now.
+	bool canSwapPlayer(int slot) const
+	{
+		if (!_owner->isTrapActive())
+			return true;
+		const Side &s = side(true);
+		if (slot < 0 || slot >= static_cast<int>(s.bench.size()))
+			return false;
+		auto it = s.heroes.find(s.bench[slot]);
+		if (it == s.heroes.end() || !it->second || isSummoned(it->second))
+			return false;
+		return _owner->trapAllowsSwap(_owner->currentPlayer, it->second);
+	}
+
 	// ---- switching --------------------------------------------------------
 	// The human swaps to the hero waiting in bench slot `slot`.
 	void swapPlayer(int slot)
 	{
-		if (_owner->isTrapActive())
-			return; // nobody changes heroes while a trap map is going on
+		if (!canSwapPlayer(slot))
+			return; // during a trap map only the summoning side can switch, see TrapSystem
 
 		Side &s = side(true);
 		auto *controlled = static_cast<Hero *>(_owner->currentPlayer);
@@ -387,6 +451,9 @@ public:
 			return;
 
 		const std::string outgoingKey = keyOf(outgoing, true);
+		const bool leftTrapCaster = outgoing == _owner->trapCaster();
+		_owner->trapBeforeSwap(outgoing);
+
 		// Order matters: activate() reads where the hero it replaces stands.
 		activate(incoming, controlled->getPosition(), controlled->_isFlipped, true);
 
@@ -399,14 +466,19 @@ public:
 		refreshPlayerHud(incoming, incomingKey);
 		if (auto hud = _owner->getHudLayer())
 			hud->onDuelPlayerSwapped(slot, outgoingKey, true);
+
+		_owner->trapAfterSwap(incoming);
+		// Switched out inside its own dimension: it can be called back after 4 seconds.
+		if (leftTrapCaster)
+		{
+			if (auto hud = _owner->getHudLayer())
+				hud->shortenAllyCooldown(slot, kTrapReturnMs);
+		}
 	}
 
 	// The AI side swaps like a player would, just without the HUD buttons.
 	void swapEnemy(int slot)
 	{
-		if (_owner->isTrapActive())
-			return;
-
 		Side &s = side(false);
 		if (slot < 0 || slot >= static_cast<int>(s.bench.size()))
 			return;
@@ -414,10 +486,13 @@ public:
 		const std::string incomingKey = s.bench[slot];
 		Hero *incoming = findLiving(s, incomingKey);
 		Hero *outgoing = activeHero(false);
-		if (!incoming || !outgoing || incoming == outgoing)
+		if (!incoming || !outgoing || incoming == outgoing || isSummoned(incoming) ||
+			!_owner->trapAllowsSwap(outgoing, incoming))
 			return;
 
 		const std::string outgoingKey = keyOf(outgoing, false);
+		const bool leftTrapCaster = outgoing == _owner->trapCaster();
+		_owner->trapBeforeSwap(outgoing);
 		activate(incoming, outgoing->getPosition(), outgoing->_isFlipped, false);
 
 		// An Ino that is mid-possession cannot simply vanish: she stays on the
@@ -430,6 +505,9 @@ public:
 
 		s.bench[slot] = outgoingKey;
 		showEnemy(slot, incomingKey, outgoingKey, incoming);
+		_owner->trapAfterSwap(incoming);
+		if (leftTrapCaster)
+			_enemySwapCountdown = kTrapReturnMs / 1000.0f;
 	}
 
 	// Ticked once per match second. Never interrupts anything and is never
@@ -437,8 +515,8 @@ public:
 	void tickEnemySwap(float dt)
 	{
 		Side &s = side(false);
-		if (s.bench.empty())
-			return;
+		if (isHumanSide(false) || s.bench.empty())
+			return; // a person does their own switching
 
 		_enemySwapCountdown -= dt;
 		if (_enemySwapCountdown > 0.0f || !activeHero(false))
@@ -454,10 +532,11 @@ public:
 			return;
 
 		setRand();
-		swapEnemy(open[random(static_cast<int>(open.size()))]);
-
 		setRand();
 		_enemySwapCountdown = kEnemySwapMinWait + random(kEnemySwapJitter);
+
+		setRand();
+		swapEnemy(open[random(static_cast<int>(open.size()))]); // may shorten the countdown
 	}
 
 	// ---- departing heroes -------------------------------------------------
@@ -769,6 +848,7 @@ private:
 	static constexpr float kEnemySwapMinWait = 20.0f;
 	static constexpr int kEnemySwapJitter = 21;
 	static constexpr float kMaxDepartSeconds = 6.0f;
+	static constexpr uint32_t kTrapReturnMs = 4000;
 
 	struct Capture
 	{
@@ -796,6 +876,7 @@ private:
 	std::vector<Hero *> _benched;
 	std::vector<PendingDeath> _pending;
 	std::vector<Departing> _departing;
+	std::vector<Hero *> _summoned; // summoned from the bench, still making their entrance
 	std::vector<Capture> _captures;
 	Hero *_husks[2] = { nullptr, nullptr }; // [0] enemy, [1] player: an Ino left on the field while her side plays another hero
 	CharacterBase *_heldPlayer = nullptr; // see resolveDeaths()
@@ -952,6 +1033,14 @@ private:
 		}
 	}
 
+	bool isSummoned(const Hero *hero) const
+	{
+		return std::find(_summoned.begin(), _summoned.end(), hero) != _summoned.end();
+	}
+
+	// LAN switch point: offline only the player's side has a person behind it.
+	bool isHumanSide(bool playerSide) const { return playerSide; }
+
 	Hero *findLiving(Side &s, const std::string &key)
 	{
 		if (s.hasFallen(key) || s.isUnavailable(key))
@@ -993,6 +1082,12 @@ private:
 		hero->setSkillEffect("smk");
 		hero->enterBench();
 		hero->killOwnedSummons();
+
+		if (isSummoned(hero))
+		{
+			std::erase(_summoned, hero);
+			_owner->trapUnlockAlly(hero);
+		}
 	}
 
 	// Brings a benched hero onto the field where the one it replaces stood
@@ -1138,6 +1233,7 @@ private:
 		}
 
 		std::erase(field, static_cast<Hero *>(dead));
+		std::erase(_summoned, static_cast<Hero *>(dead));
 		detach(dead);
 	}
 };

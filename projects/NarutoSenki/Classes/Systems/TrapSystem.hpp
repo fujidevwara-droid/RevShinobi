@@ -235,6 +235,67 @@ public:
 		return TrapToggle::Toggled;
 	}
 
+	// ---- Duels/Arcade: benched allies inside the trap map -----------------
+
+	// The hero that made the trap is inside it and `executor` (it, or its mon) may summon.
+	bool canSummonBench(CharacterBase* executor) const
+	{
+		return isActive() && _phase == Phase::Active && !_swapWaiting && _casterInside &&
+			casterInPlay(_caster) && executor && ownedByCaster(executor);
+	}
+
+	int trapStageId() const { return _stageId; }
+	CharacterBase* trapCaster() const { return isActive() ? _caster : nullptr; }
+
+	// `ally` has made its entrance: it can be switched to inside, for as long as this trap lasts.
+	void unlockAlly(CharacterBase* ally)
+	{
+		if (isActive() && ally && !isUnlocked(ally))
+			_unlocked.push_back(ally);
+	}
+
+	// No trap: always. With one: only from inside it, between the hero that made it and the
+	// allies it has summoned.
+	bool allowsSwap(CharacterBase* out, CharacterBase* in) const
+	{
+		if (!isActive())
+			return true;
+		if (_phase != Phase::Active || _swapWaiting || !out || !in || out->_stageId != _stageId)
+			return false;
+		if (out != _caster && out != _standIn)
+			return false;
+		return in == _caster || isUnlocked(in);
+	}
+
+	// Called while `out` is still the hero in play.
+	void beforeSwap(CharacterBase* out)
+	{
+		if (!isActive() || out != _caster)
+			return;
+		endCasterBuff();
+		_casterInside = false; // it is on the bench, eject() must not treat it as inside
+	}
+
+	// Called once `in` is on the field, inside the trap map.
+	void afterSwap(CharacterBase* in)
+	{
+		if (!isActive() || !in)
+			return;
+		removeStandIn();
+		if (in == _caster)
+		{
+			_casterInside = true;
+			_outsideTimer = 0.0f;
+			giveCasterBuff();
+		}
+		else
+		{
+			addEntry(in, Kind::StandIn);
+			_standIn = in;
+		}
+		_owner->refreshMinimap();
+	}
+
 	// setMonOnTrapped: one `monName` mon on each enemy caught inside, at its exact position.
 	void monOnTrapped(CharacterBase* executor, const string& monName)
 	{
@@ -398,7 +459,12 @@ public:
 
 		bool member = false;
 		Vec2 back = position;
-		if (dead == _caster)
+		if (dead == _standIn)
+		{
+			member = true;
+			back = exitPosition(dead, position, _casterSaved);
+		}
+		else if (dead == _caster)
 		{
 			member = true;
 			if (_casterInside)
@@ -446,7 +512,8 @@ private:
 	{
 		Victim,
 		Follower,
-		Ally // pulled in by setAllyEnter: goes back where it was pulled from
+		Ally, // pulled in by setAllyEnter: goes back where it was pulled from
+		StandIn // Duels/Arcade: the summoned ally in play in place of the hero that made the trap
 	};
 
 	struct Arm
@@ -649,6 +716,11 @@ private:
 	// False if it is gone, dead, or not on the battle's map.
 	bool casterAnchor(Vec2& anchor) const
 	{
+		if (_standIn && stillValid(_standIn) && _standIn->_stageId == _stageId)
+		{
+			anchor = equivalentPosition(_owner->stageOf(_stageId), _owner->stageOf(_fromStageId), _standIn->getPosition());
+			return true;
+		}
 		if (!stillValid(_caster))
 			return false;
 		if (_casterInside)
@@ -1053,7 +1125,13 @@ private:
 				continue; // gone from the scene meanwhile
 
 			Vec2 back = entry.position;
-			if (haveAnchor && entry.unit->_stageId == _stageId)
+			if (entry.kind == Kind::StandIn)
+			{
+				if (entry.unit->_stageId != _stageId)
+					continue;
+				back = exitPosition(entry.unit, entry.unit->getPosition(), _casterSaved);
+			}
+			else if (haveAnchor && entry.unit->_stageId == _stageId)
 			{
 				if (entry.kind == Kind::Victim)
 				{
@@ -1143,14 +1221,37 @@ private:
 		unit->setDesiredPosition(position); // or its next step would pull it back
 	}
 
+	bool isUnlocked(const CharacterBase* ally) const
+	{
+		return std::find(_unlocked.begin(), _unlocked.end(), ally) != _unlocked.end();
+	}
+
+	void removeStandIn()
+	{
+		for (auto it = _entries.begin(); it != _entries.end(); ++it)
+		{
+			if (it->kind == Kind::StandIn)
+			{
+				it->unit->release();
+				_entries.erase(it);
+				break;
+			}
+		}
+		_standIn = nullptr;
+	}
+
 	void releaseEntries()
 	{
+		_unlocked.clear();
+		_standIn = nullptr;
 		for (auto& entry : _entries)
 			entry.unit->release();
 		_entries.clear();
 	}
 
 	GameLayer* _owner;
+	vector<const CharacterBase*> _unlocked; // Duels/Arcade: allies that have made their entrance
+	CharacterBase* _standIn = nullptr;		// retained by its entry
 
 	vector<Arm> _arms;
 	vector<Recent> _recent;

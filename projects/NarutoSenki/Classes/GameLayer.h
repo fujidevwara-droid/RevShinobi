@@ -252,6 +252,12 @@ public:
 	void allyEnterTrap(CharacterBase *executor, const string &monName);	   // setAllyEnter, see TrapSystem::pullAlly
 	void trapHit(CharacterBase *caster, CharacterBase *victim);		   // an attack of `caster` landed on `victim`
 	bool isTrapActive() const;										   // Duels/Arcade refuse hero swaps while true
+	// Duels/Arcade swaps during a trap map, see TrapSystem. Used by DuelSystem.
+	bool trapAllowsSwap(CharacterBase *out, CharacterBase *in) const;
+	void trapBeforeSwap(CharacterBase *out);
+	void trapAfterSwap(CharacterBase *in);
+	void trapUnlockAlly(CharacterBase *ally);
+	CharacterBase *trapCaster() const;
 	Vec2 trapHeroDied(CharacterBase *dead, const Vec2 &position);	   // see TrapSystem::onHeroDeath
 	void showVeilFade(float fadeIn, float hold, float fadeOut) { _veil.triggerFade(0, 0, 0, 255, fadeIn, hold, fadeOut); }
 

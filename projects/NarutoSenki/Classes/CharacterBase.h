@@ -855,23 +855,23 @@ public:
 	void updateHpBar();
 	void updateDataByLVOnly();
 	void lockSkill4Button() {
-		if (isPlayer())
+		if (isLocalPlayer())
 			getGameLayer()->getHudLayer()->skill4Button->setLock();
 	}
 	void unlockSkill4Button() {
-		if (isPlayer())
+		if (isLocalPlayer())
 			getGameLayer()->getHudLayer()->skill4Button->unLock();
 	}
 	void lockSkill5Button() {
-		if (isPlayer())
+		if (isLocalPlayer())
 			getGameLayer()->getHudLayer()->skill5Button->setLock();
 	}
 	void unlockSkill5Button() {
-		if (isPlayer())
+		if (isLocalPlayer())
 			getGameLayer()->getHudLayer()->skill5Button->unLock();
 	}
 	void lockOugisButtons() {
-		if (isPlayer()) {
+		if (isLocalPlayer()) {
 			getGameLayer()->getHudLayer()->skill4Button->setLock();
 			getGameLayer()->getHudLayer()->skill5Button->setLock();
 		}
@@ -882,7 +882,7 @@ public:
 	// takes over the HUD, e.g. when it is swapped in. Nothing for most heroes.
 	virtual void reapplyOugisLocks() {}
 	void unlockOugisButtons() {
-		if (isPlayer()) {
+		if (isLocalPlayer()) {
 			getGameLayer()->getHudLayer()->skill4Button->unLock();
 			getGameLayer()->getHudLayer()->skill5Button->unLock();
 		}
@@ -910,6 +910,11 @@ public:
 	bool isCom() { return _role == Role::Com; }
 	bool isPlayer() { return _role == Role::Player; }
 	bool isPlayerOrCom() { return isPlayer() || isCom(); }
+	// LAN switch points. Offline both are the same as isPlayer().
+	// A person (not the AI) is steering it: for gameplay rules.
+	bool isHumanControlled() { return isPlayer(); }
+	// It is the hero this device's user controls: for HUD, sounds and visuals only.
+	bool isLocalPlayer() { return isPlayer(); }
 	// True while this specific body is the one the human is actively
 	// piloting. Differs from isPlayer() (which checks the fixed spawn
 	// _role) whenever a possession (e.g. Ino's Shintenshin) has put the

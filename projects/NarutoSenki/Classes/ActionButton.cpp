@@ -300,7 +300,8 @@ bool ActionButton::isCanClick()
 									(roster.hasFallen(roster.bench[slot]) || roster.isUnavailable(roster.bench[slot]));
 				// Not during an ougi cut-in: everything on the field is frozen then,
 				// and swapping heroes under a freeze would resume the wrong things.
-				if (player && player->getState() != State::DEAD && getTimeCount() == 0 && !fallen && !_delegate->ougisLayer)
+				if (player && player->getState() != State::DEAD && getTimeCount() == 0 && !fallen && !_delegate->ougisLayer &&
+					getGameLayer()->duel().canSwapPlayer(static_cast<int>(slot)))
 				{
 					return true;
 				}
@@ -776,6 +777,16 @@ void ActionButton::unLock()
 	}
 
 	_isLock = false;
+}
+
+void ActionButton::restartCooldown(uint32_t ms)
+{
+	const uint32_t normal = getCD();
+	setCD(ms);
+	_isColdChanged = true; // rebuild the sweep for the new length
+	beganAnimation();
+	setCD(normal);
+	_isColdChanged = true;
 }
 
 void ActionButton::applyMinCooldown(uint32_t minMs)

@@ -262,6 +262,9 @@ protected:
 		addHero(name, role, Group::Akatsuki, lv);
 	}
 
+	// true: initHeros() uses the group it is given instead of a coin flip.
+	virtual bool keepsPlayerGroup() const { return false; }
+
 	inline void initHeros(uint32_t playerCount, uint32_t enemyCount)
 	{
 		initHeros(playerCount, enemyCount, nullptr, kDefaultGroup);
@@ -279,7 +282,9 @@ protected:
 		int team = random(2);
 		// TODO: Support custom player group
 		// playerGroup = playerGroup == nullptr ? (team > 0 ? Group::Konoha : Group::Akatsuki) : playerGroup;
-		playerGroup = team > 0 ? Group::Akatsuki : Group::Konoha;
+		// Modes that keep the requested team always put the player on that side of the map.
+		if (!keepsPlayerGroup())
+			playerGroup = team > 0 ? Group::Akatsuki : Group::Konoha;
 		this->gd.playerGroup = playerGroup;
 		this->playerGroup = playerGroup;
 		uint8_t totalCount = playerCount + enemyCount;
@@ -368,7 +373,7 @@ protected:
 					realHeroVector.erase(std::find(realHeroVector.begin(), realHeroVector.end(), hero));
 				}
 
-				heroDataVector.push_back({hero, Role::Com, team > 0 ? Group::Akatsuki : Group::Konoha});
+				heroDataVector.push_back({hero, Role::Com, playerGroup});
 				heroVector.push_back(hero);
 			}
 			else
@@ -380,7 +385,7 @@ protected:
 					index = realHeroVector.size() - 1;
 
 				hero = realHeroVector.at(index);
-				heroDataVector.push_back({hero, Role::Com, team > 0 ? Group::Konoha : Group::Akatsuki});
+				heroDataVector.push_back({hero, Role::Com, playerGroup == Group::Konoha ? Group::Akatsuki : Group::Konoha});
 				heroVector.push_back(hero);
 				realHeroVector.erase(std::find(realHeroVector.begin(), realHeroVector.end(), hero));
 			}

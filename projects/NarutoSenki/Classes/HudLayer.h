@@ -120,6 +120,7 @@ public:
 	// A player swap or forced switch happened on `slot`: that button now shows
 	// the hero that just left the field. startCooldown is false for a forced
 	// switch (death), where the slot is locked out instead.
+	void shortenAllyCooldown(int slot, uint32_t ms);
 	void onDuelPlayerSwapped(int slot, const string &benchedKey, bool startCooldown);
 	// The enemy duelist changed: new avatar, the slot icon, and its HP.
 	void onDuelEnemySwapped(int slot, const string &nowOnField, const string &benchedKey, float hpPercent);

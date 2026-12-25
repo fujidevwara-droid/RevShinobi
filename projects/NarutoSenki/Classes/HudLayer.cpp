@@ -1349,6 +1349,12 @@ void HudLayer::setEnemyHPLose(float percent)
 	}
 }
 
+void HudLayer::shortenAllyCooldown(int slot, uint32_t ms)
+{
+	if (ActionButton *button = slot == 0 ? allySwitch1Button : allySwitch2Button)
+		button->restartCooldown(ms);
+}
+
 void HudLayer::onDuelPlayerSwapped(int slot, const string &benchedKey, bool startCooldown)
 {
 	ActionButton *button = slot == 0 ? allySwitch1Button : allySwitch2Button;
