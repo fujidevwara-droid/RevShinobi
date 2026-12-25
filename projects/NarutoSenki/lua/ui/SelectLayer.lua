@@ -2,10 +2,6 @@
 -- SelectLayer
 --
 
--- Not loaded by framework/init.lua like display/audio/ui are, so it needs its
--- own require. Used by the locked-hero popup to cycle its requirement text.
-local scheduler = require(cc.PACKAGE_NAME .. '.scheduler')
-
 -- Plays Resources/Testing.mp4 when the layer opens: stretched over the whole
 -- screen, on top of everything (the locked-hero popup is the highest other node,
 -- at 5000) except the desktop return button, which sits just above it. It plays
@@ -46,6 +42,12 @@ end
 
 function SelectLayer:init()
     log('Initial SelectLayer...')
+
+    -- A new SelectLayer can be handed the Lua table of a deleted one, so drop
+    -- the fields that are not otherwise reset below.
+    log('stale target: %s', tostring(self._skin_switch_target)) -- temporary check
+    self._skin_switch_target = nil
+    self._lockedPopupLayer = nil
 
     self.mode = _G.mode
     self.enableCustomSelect = _G.enableCustomSelect
@@ -864,20 +866,20 @@ function SelectLayer:showLockedCharPopup(heroName)
     conditionLabel:setPosition(width / 2, height / 2 - 12)
     layer:addChild(conditionLabel, 2)
 
-    local cycleHandle
+    -- An action on the label, so it stops by itself when the label is removed
+    -- or the whole layer is left.
     if #lines > 1 then
         local idx = 1
-        cycleHandle = scheduler.scheduleGlobal(function()
+        local nextLine = CCCallFunc:create(function()
             idx = idx % #lines + 1
             conditionLabel:setString(lines[idx])
-        end, 2.0)
+        end)
+        conditionLabel:runAction(CCRepeatForever:create(transition.sequence({
+            CCDelayTime:create(2.0), nextLine
+        })))
     end
 
     local function closePopup()
-        if cycleHandle then
-            scheduler.unscheduleGlobal(cycleHandle)
-            cycleHandle = nil
-        end
         layer:removeFromParent()
         self._lockedPopupLayer = nil
     end

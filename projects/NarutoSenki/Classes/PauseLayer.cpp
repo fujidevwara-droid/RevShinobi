@@ -55,12 +55,6 @@ bool PauseLayer::init(RenderTexture *snapshoot)
 	soundMenu->setPosition(Vec2(pauseMenu->getPositionX(), pauseMenu->getPositionY() - 80));
 	addChild(soundMenu, 4);
 
-	pre_btn = MenuItemSprite::create(Sprite::createWithSpriteFrameName("preload_on.png"), Sprite::createWithSpriteFrameName("preload_off.png"), nullptr, this, menu_selector(PauseLayer::onPreload));
-	preMenu = Menu::create(pre_btn, nullptr);
-	preMenu->alignItemsHorizontallyWithPadding(25);
-	preMenu->setPosition(Vec2(pauseMenu->getPositionX(), preMenu->getPositionY() - 84));
-	addChild(preMenu, 4);
-
 	if (UserDefault::sharedUserDefault()->getBoolForKey("isBGM") == false)
 	{
 		bgm_btn->selected();
@@ -68,11 +62,6 @@ bool PauseLayer::init(RenderTexture *snapshoot)
 	if (UserDefault::sharedUserDefault()->getBoolForKey("isVoice") == false)
 	{
 		voice_btn->selected();
-	}
-
-	if (UserDefault::sharedUserDefault()->getBoolForKey("isPreload") == false)
-	{
-		pre_btn->selected();
 	}
 
 	return true;
@@ -103,20 +92,6 @@ void PauseLayer::onVoice(Ref *sender)
 	{
 		UserDefault::sharedUserDefault()->setBoolForKey("isVoice", true);
 		voice_btn->unselected();
-	}
-}
-
-void PauseLayer::onPreload(Ref *sender)
-{
-	if (UserDefault::sharedUserDefault()->getBoolForKey("isPreload") == true)
-	{
-		UserDefault::sharedUserDefault()->setBoolForKey("isPreload", false);
-		pre_btn->selected();
-	}
-	else
-	{
-		UserDefault::sharedUserDefault()->setBoolForKey("isPreload", true);
-		pre_btn->unselected();
 	}
 }
 

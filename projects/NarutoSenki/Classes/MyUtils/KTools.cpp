@@ -298,45 +298,43 @@ void KTools::initColumeInDB()
 
 void KTools::prepareFileOGG(const string &listName, bool unload /* =false */)
 {
-	if (!UserDefault::sharedUserDefault()->getBoolForKey("isPreload"))
-	{
-		return;
-	}
-
-	// MD5
 	const string md5Path = "Audio/list.xml";
-	bool isExisted = FileUtils::sharedFileUtils()->isFileExist(md5Path);
-	if (!isExisted)
-	{
+	if (!FileUtils::sharedFileUtils()->isFileExist(md5Path))
 		return;
-	}
 
-	unsigned long nSize;
-	const char *pXmlBuffer = (const char *)FileUtils::sharedFileUtils()->getFileData(md5Path.c_str(), "r", &nSize);
+	unsigned long nSize = 0;
+	unsigned char *pXmlBuffer = FileUtils::sharedFileUtils()->getFileData(md5Path.c_str(), "rb", &nSize);
+	if (!pXmlBuffer)
+		return;
+
+	// the buffer is not null terminated, so pass its size
 	tinyxml2::XMLDocument doc;
-	doc.Parse(pXmlBuffer);
-	delete pXmlBuffer;
+	doc.Parse((const char *)pXmlBuffer, nSize);
+	delete[] pXmlBuffer;
 
 	auto rootEle = doc.RootElement();
-	auto fileEle = rootEle->FirstChildElement();
+	if (!rootEle)
+		return;
 
-	while (fileEle)
+	for (auto fileEle = rootEle->FirstChildElement(); fileEle; fileEle = fileEle->NextSiblingElement())
 	{
-		auto pathSrc = fileEle->FirstAttribute()->Value();
-		auto soundPath = fileEle->GetText();
-		if (pathSrc == listName)
+		auto attr = fileEle->FirstAttribute();
+		auto text = fileEle->GetText();
+		if (!attr || !text || listName != attr->Value())
+			continue;
+
+		// Android does not accept backslashes, and the game plays these sounds with '/'
+		string soundPath = text;
+		for (auto &c : soundPath)
 		{
-			if (!unload)
-			{
-				SimpleAudioEngine::sharedEngine()->preloadEffect(soundPath);
-			}
-			else if (unload)
-			{
-				SimpleAudioEngine::sharedEngine()->unloadEffect(soundPath);
-			}
+			if (c == '\\')
+				c = '/';
 		}
 
-		fileEle = fileEle->NextSiblingElement();
+		if (unload)
+			SimpleAudioEngine::sharedEngine()->unloadEffect(soundPath.c_str());
+		else
+			SimpleAudioEngine::sharedEngine()->preloadEffect(soundPath.c_str());
 	}
 }
 
