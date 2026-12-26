@@ -15,10 +15,10 @@
 
 namespace
 {
-	char g_dir[512] = {0};
-	char g_header[1024] = {0};
+	char g_dir[512] = { 0 };
+	char g_header[1024] = { 0 };
 	struct sigaction g_old[NSIG];
-	const int kSignals[] = {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTRAP};
+	const int kSignals[] = { SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTRAP };
 	volatile sig_atomic_t g_inHandler = 0;
 
 	struct BtState
@@ -27,28 +27,28 @@ namespace
 		int n;
 	};
 
-	void writeStr(int fd, const char *s)
+	void writeStr(int fd, const char* s)
 	{
 		if (fd >= 0)
 			write(fd, s, strlen(s));
 	}
 
-	_Unwind_Reason_Code unwindCb(struct _Unwind_Context *ctx, void *arg)
+	_Unwind_Reason_Code unwindCb(struct _Unwind_Context* ctx, void* arg)
 	{
-		BtState *st = static_cast<BtState *>(arg);
+		BtState* st = static_cast<BtState*>(arg);
 		uintptr_t pc = _Unwind_GetIP(ctx);
 		if (pc == 0 || st->n >= 128)
 			return _URC_END_OF_STACK;
 
 		char line[512];
 		Dl_info info;
-		if (dladdr(reinterpret_cast<void *>(pc), &info) && info.dli_fname)
+		if (dladdr(reinterpret_cast<void*>(pc), &info) && info.dli_fname)
 		{
 			uintptr_t base = reinterpret_cast<uintptr_t>(info.dli_fbase);
 			snprintf(line, sizeof(line), "  #%02d pc %016lx  %s (%s+%lu)\n", st->n,
-					 (unsigned long)(pc - base), info.dli_fname,
-					 info.dli_sname ? info.dli_sname : "?",
-					 info.dli_saddr ? (unsigned long)(pc - reinterpret_cast<uintptr_t>(info.dli_saddr)) : 0UL);
+				(unsigned long)(pc - base), info.dli_fname,
+				info.dli_sname ? info.dli_sname : "?",
+				info.dli_saddr ? (unsigned long)(pc - reinterpret_cast<uintptr_t>(info.dli_saddr)) : 0UL);
 		}
 		else
 		{
@@ -59,7 +59,7 @@ namespace
 		return _URC_NO_REASON;
 	}
 
-	void handler(int sig, siginfo_t *info, void *ucontext)
+	void handler(int sig, siginfo_t* info, void* ucontext)
 	{
 		if (!g_inHandler)
 		{
@@ -73,12 +73,12 @@ namespace
 			writeStr(fd, "=== Native crash ===\n");
 			writeStr(fd, g_header);
 			snprintf(line, sizeof(line), "Signal: %d (%s), code %d, fault addr %p\n", sig,
-					 strsignal(sig), info ? info->si_code : 0, info ? info->si_addr : nullptr);
+				strsignal(sig), info ? info->si_code : 0, info ? info->si_addr : nullptr);
 			writeStr(fd, line);
 			snprintf(line, sizeof(line), "PID: %d  TID: %d\n\nBacktrace:\n", (int)getpid(), (int)gettid());
 			writeStr(fd, line);
 
-			BtState st = {fd, 0};
+			BtState st = { fd, 0 };
 			_Unwind_Backtrace(unwindCb, &st);
 			writeStr(fd, "\n(Symbolize with: ndk-stack / addr2line against libcocos2dcpp.so)\n");
 
@@ -94,10 +94,10 @@ namespace
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_proj_narsen_CrashReporter_nativeInstall(JNIEnv *env, jclass, jstring dir, jstring header)
+Java_com_revolution_shinobi_CrashReporter_nativeInstall(JNIEnv* env, jclass, jstring dir, jstring header)
 {
-	const char *d = env->GetStringUTFChars(dir, NULL);
-	const char *h = env->GetStringUTFChars(header, NULL);
+	const char* d = env->GetStringUTFChars(dir, NULL);
+	const char* h = env->GetStringUTFChars(header, NULL);
 	strncpy(g_dir, d, sizeof(g_dir) - 1);
 	strncpy(g_header, h, sizeof(g_header) - 1);
 	env->ReleaseStringUTFChars(dir, d);
