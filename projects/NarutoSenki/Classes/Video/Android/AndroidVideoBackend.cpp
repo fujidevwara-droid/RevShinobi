@@ -12,7 +12,7 @@
 
 namespace
 {
-	const char *kPlayerClass = "com/proj/narsen/video/VideoPlayerCore";
+	const char* kPlayerClass = "com/revolution/shinobi/video/VideoPlayerCore";
 
 	// VideoPlayerCore.EVENT_*
 	const int kEventFinished = 1;
@@ -34,19 +34,19 @@ AndroidVideoBackend::~AndroidVideoBackend()
 // ---------------------------------------------------------------------------
 
 // Everything runs on the GL thread, which is a Java thread and so already attached.
-JNIEnv *AndroidVideoBackend::env() const
+JNIEnv* AndroidVideoBackend::env() const
 {
-	JavaVM *vm = cocos2d::JniHelper::getJavaVM();
+	JavaVM* vm = cocos2d::JniHelper::getJavaVM();
 	if (!vm)
 		return nullptr;
 
-	JNIEnv *environment = nullptr;
-	if (vm->GetEnv((void **)&environment, JNI_VERSION_1_4) != JNI_OK)
+	JNIEnv* environment = nullptr;
+	if (vm->GetEnv((void**)&environment, JNI_VERSION_1_4) != JNI_OK)
 		return nullptr;
 	return environment;
 }
 
-bool AndroidVideoBackend::checkException(JNIEnv *environment, const char *what) const
+bool AndroidVideoBackend::checkException(JNIEnv* environment, const char* what) const
 {
 	if (!environment->ExceptionCheck())
 		return false;
@@ -57,25 +57,25 @@ bool AndroidVideoBackend::checkException(JNIEnv *environment, const char *what) 
 	return true;
 }
 
-std::string AndroidVideoBackend::toString(JNIEnv *environment, jstring text) const
+std::string AndroidVideoBackend::toString(JNIEnv* environment, jstring text) const
 {
 	if (!text)
 		return std::string();
 
-	const char *chars = environment->GetStringUTFChars(text, nullptr);
+	const char* chars = environment->GetStringUTFChars(text, nullptr);
 	std::string result = chars ? chars : "";
 	if (chars)
 		environment->ReleaseStringUTFChars(text, chars);
 	return result;
 }
 
-bool AndroidVideoBackend::resolveMethods(JNIEnv *environment, jclass type)
+bool AndroidVideoBackend::resolveMethods(JNIEnv* environment, jclass type)
 {
 	struct Entry
 	{
-		jmethodID *id;
-		const char *name;
-		const char *signature;
+		jmethodID* id;
+		const char* name;
+		const char* signature;
 	};
 
 	const Entry entries[] = {
@@ -101,7 +101,7 @@ bool AndroidVideoBackend::resolveMethods(JNIEnv *environment, jclass type)
 		{ &_m.close, "close", "()V" },
 	};
 
-	for (const Entry &entry : entries)
+	for (const Entry& entry : entries)
 	{
 		*entry.id = environment->GetMethodID(type, entry.name, entry.signature);
 		if (!*entry.id)
@@ -118,9 +118,9 @@ bool AndroidVideoBackend::resolveMethods(JNIEnv *environment, jclass type)
 // Opening and closing
 // ---------------------------------------------------------------------------
 
-bool AndroidVideoBackend::open(const VideoSource &source, int64_t offset, int64_t length, VideoInfo &info, std::string &error)
+bool AndroidVideoBackend::open(const VideoSource& source, int64_t offset, int64_t length, VideoInfo& info, std::string& error)
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (!environment)
 	{
 		error = "no JNI environment on this thread";
@@ -136,7 +136,7 @@ bool AndroidVideoBackend::open(const VideoSource &source, int64_t offset, int64_
 	jclass type = cocos2d::JniHelper::getClassID(kPlayerClass, environment);
 	if (!type)
 	{
-		error = "cannot find the Java class VideoPlayerCore (is com.proj.narsen.video in the APK?)";
+		error = "cannot find the Java class VideoPlayerCore (is com.revolution.shinobi.video in the APK?)";
 		return false;
 	}
 
@@ -204,7 +204,7 @@ bool AndroidVideoBackend::open(const VideoSource &source, int64_t offset, int64_
 			release(environment);
 			return false;
 		}
-		environment->SetByteArrayRegion(bytes, 0, (jsize)count, (const jbyte *)source.data + offset);
+		environment->SetByteArrayRegion(bytes, 0, (jsize)count, (const jbyte*)source.data + offset);
 		javaOffset = 0;
 		javaLength = 0;
 		break;
@@ -244,7 +244,7 @@ bool AndroidVideoBackend::open(const VideoSource &source, int64_t offset, int64_
 	return true;
 }
 
-void AndroidVideoBackend::release(JNIEnv *environment)
+void AndroidVideoBackend::release(JNIEnv* environment)
 {
 	if (_core)
 	{
@@ -262,7 +262,7 @@ void AndroidVideoBackend::release(JNIEnv *environment)
 
 void AndroidVideoBackend::close()
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment)
 		release(environment);
 
@@ -276,7 +276,7 @@ void AndroidVideoBackend::close()
 
 bool AndroidVideoBackend::createGLResources()
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (!environment || !_core)
 		return false;
 
@@ -308,7 +308,7 @@ bool AndroidVideoBackend::createGLResources()
 
 void AndroidVideoBackend::destroyGLResources()
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment && _core)
 	{
 		environment->CallVoidMethod(_core, _m.detachGl);
@@ -324,7 +324,7 @@ void AndroidVideoBackend::destroyGLResources()
 
 bool AndroidVideoBackend::uploadFrame()
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (!environment || !_core || _texture == 0)
 		return false;
 
@@ -339,7 +339,7 @@ bool AndroidVideoBackend::uploadFrame()
 
 void AndroidVideoBackend::onContextLost()
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment && _core)
 	{
 		// The Java side drops the SurfaceTexture and the video decoder and remembers where
@@ -363,7 +363,7 @@ bool AndroidVideoBackend::onContextRestored()
 
 void AndroidVideoBackend::start()
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment && _core)
 	{
 		environment->CallVoidMethod(_core, _m.start);
@@ -373,7 +373,7 @@ void AndroidVideoBackend::start()
 
 void AndroidVideoBackend::pause()
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment && _core)
 	{
 		environment->CallVoidMethod(_core, _m.pause);
@@ -383,7 +383,7 @@ void AndroidVideoBackend::pause()
 
 void AndroidVideoBackend::resume()
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment && _core)
 	{
 		environment->CallVoidMethod(_core, _m.resume);
@@ -393,7 +393,7 @@ void AndroidVideoBackend::resume()
 
 void AndroidVideoBackend::seek(int64_t ms, uint32_t seekId)
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment && _core)
 	{
 		environment->CallVoidMethod(_core, _m.seek, (jlong)(ms * 1000), (jint)seekId);
@@ -403,7 +403,7 @@ void AndroidVideoBackend::seek(int64_t ms, uint32_t seekId)
 
 void AndroidVideoBackend::setLoop(bool loop)
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment && _core)
 	{
 		environment->CallVoidMethod(_core, _m.setLoop, (jboolean)(loop ? JNI_TRUE : JNI_FALSE));
@@ -413,7 +413,7 @@ void AndroidVideoBackend::setLoop(bool loop)
 
 void AndroidVideoBackend::setVolume(float volume)
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (environment && _core)
 	{
 		environment->CallVoidMethod(_core, _m.setVolume, (jfloat)volume);
@@ -423,7 +423,7 @@ void AndroidVideoBackend::setVolume(float volume)
 
 int64_t AndroidVideoBackend::getPositionMs() const
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (!environment || !_core)
 		return 0;
 
@@ -433,9 +433,9 @@ int64_t AndroidVideoBackend::getPositionMs() const
 	return (int64_t)microseconds / 1000;
 }
 
-bool AndroidVideoBackend::pollEvent(VideoEvent &event)
+bool AndroidVideoBackend::pollEvent(VideoEvent& event)
 {
-	JNIEnv *environment = env();
+	JNIEnv* environment = env();
 	if (!environment || !_core)
 		return false;
 

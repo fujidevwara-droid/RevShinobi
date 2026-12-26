@@ -1,6 +1,8 @@
 #include "ALPcmSink.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 
 #include "Defines.h"
 #include <AL/alext.h>
@@ -222,6 +224,22 @@ int64_t ALPcmSink::positionHns()
 		ALint offset = 0;
 		alGetSourcei(_source, AL_SAMPLE_OFFSET, &offset);
 		seconds = (double)offset / _sampleRate;
+	}
+
+	// Diagnostics: set VIDEO_SYNC_DEBUG=1 to log the pieces of the clock once a second.
+	static const bool debug = std::getenv("VIDEO_SYNC_DEBUG") != nullptr;
+	if (debug)
+	{
+		static auto last = std::chrono::steady_clock::now();
+		const auto now = std::chrono::steady_clock::now();
+		if (now - last >= std::chrono::seconds(1))
+		{
+			last = now;
+			ALint offsetFrames = 0;
+			alGetSourcei(_source, AL_SAMPLE_OFFSET, &offsetFrames);
+			CCLOG("VideoSync: playedFrames=%lld offset(s)-latency(s)=%.4f sampleOffset=%d hasLatencyExt=%d queued=%d",
+				(long long)_playedFrames, seconds, (int)offsetFrames, _getSourceDoubleVector ? 1 : 0, (int)_queued.size());
+		}
 	}
 
 	const double playedSeconds = (double)_playedFrames / _sampleRate + (std::max)(seconds, 0.0);
