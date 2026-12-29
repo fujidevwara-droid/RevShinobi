@@ -713,6 +713,9 @@ public:
 		// function, which is not true of any single AI routine inside it. (The
 		// call does nothing outside the duel modes; it is not checked here
 		// because this header cannot see the game-mode helpers.)
+		if (tickAIBlock(dt))
+			return;
+
 		tryAIChargeChakra();
 		if (_isAIChargingChakra)
 			return;
