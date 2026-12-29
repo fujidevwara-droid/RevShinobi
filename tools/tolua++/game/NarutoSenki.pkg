@@ -16,6 +16,7 @@ $#include "PauseLayer.h"
 $#include "SelectLayer.h"
 $#include "StartMenu.h"
 $#include "UI/StoryLayer.h"
+$#include "UI/DialogueLayer.h"
 
 $#include "Video/CCVideoSprite.h"
 
@@ -66,6 +67,12 @@ public:
 	static StoryLayer *create();
 };
 
+/* DialogueLayer.h */
+class DialogueLayer : public CCLayer {
+public:
+	static DialogueLayer *create();
+};
+
 /* SelectLayer.h */
 class SelectLayer : public CCLayer {
 public:
@@ -86,6 +93,11 @@ public:
 /* KTools.h */
 class KTools {
 public:
+	static void prepareFileOGG(const string &listName, bool unload = false);
+
+	static void saveChapterComplete(const char *book, int chapter);
+	static bool isChapterComplete(const char *book, int chapter);
+
 	static void initTableInDB();
 	static void initColumeInDB();
 

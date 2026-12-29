@@ -104,6 +104,7 @@ using namespace CocosDenshion;
 #include "SelectLayer.h"
 #include "StartMenu.h"
 #include "UI/StoryLayer.h"
+#include "UI/DialogueLayer.h"
 #include "Video/CCVideoSprite.h"
 
 /* function to release collected object via destructor */
@@ -588,6 +589,7 @@ static void tolua_reg_types (lua_State* tolua_S)
  tolua_usertype(tolua_S,"CCStopGrid");
  tolua_usertype(tolua_S,"StartMenu");
  tolua_usertype(tolua_S,"StoryLayer");
+ tolua_usertype(tolua_S,"DialogueLayer");
  tolua_usertype(tolua_S,"CCTMXMapInfo");
  tolua_usertype(tolua_S,"CCTableViewCell");
  tolua_usertype(tolua_S,"CCLayerColor");
@@ -66975,6 +66977,34 @@ static int tolua_Cocos2d_StoryLayer_create00(lua_State* tolua_S)
 }
 #endif //#ifndef TOLUA_DISABLE
 
+/* method: create of class  DialogueLayer */
+#ifndef TOLUA_DISABLE_tolua_Cocos2d_DialogueLayer_create00
+static int tolua_Cocos2d_DialogueLayer_create00(lua_State* tolua_S)
+{
+#ifndef TOLUA_RELEASE
+ tolua_Error tolua_err;
+ if (
+     !tolua_isusertable(tolua_S,1,"DialogueLayer",0,&tolua_err) ||
+     !tolua_isnoobj(tolua_S,2,&tolua_err)
+ )
+  goto tolua_lerror;
+ else
+#endif
+ {
+  {
+   DialogueLayer* tolua_ret = (DialogueLayer*)  DialogueLayer::create();
+    tolua_pushusertype(tolua_S,(void*)tolua_ret,"DialogueLayer");
+  }
+ }
+ return 1;
+#ifndef TOLUA_RELEASE
+ tolua_lerror:
+ tolua_error(tolua_S,"#ferror in function 'create'.",&tolua_err);
+ return 0;
+#endif
+}
+#endif //#ifndef TOLUA_DISABLE
+
 /* method: create of class  StartMenu */
 #ifndef TOLUA_DISABLE_tolua_Cocos2d_StartMenu_create00
 static int tolua_Cocos2d_StartMenu_create00(lua_State* tolua_S)
@@ -67667,6 +67697,98 @@ static int tolua_Cocos2d_SelectLayer_onGameStart00(lua_State* tolua_S)
 #ifndef TOLUA_RELEASE
  tolua_lerror:
  tolua_error(tolua_S,"#ferror in function 'onGameStart'.",&tolua_err);
+ return 0;
+#endif
+}
+#endif //#ifndef TOLUA_DISABLE
+
+/* method: prepareFileOGG of class  KTools */
+#ifndef TOLUA_DISABLE_tolua_Cocos2d_KTools_prepareFileOGG00
+static int tolua_Cocos2d_KTools_prepareFileOGG00(lua_State* tolua_S)
+{
+#ifndef TOLUA_RELEASE
+ tolua_Error tolua_err;
+ if (
+     !tolua_isusertable(tolua_S,1,"KTools",0,&tolua_err) ||
+     !tolua_iscppstring(tolua_S,2,0,&tolua_err) ||
+     !tolua_isboolean(tolua_S,3,1,&tolua_err) ||
+     !tolua_isnoobj(tolua_S,4,&tolua_err)
+ )
+  goto tolua_lerror;
+ else
+#endif
+ {
+  const std::string listName = tolua_tocppstring(tolua_S,2,0);
+  bool unload = tolua_toboolean(tolua_S,3,false) != 0;
+  KTools::prepareFileOGG(listName,unload);
+ }
+ return 0;
+#ifndef TOLUA_RELEASE
+ tolua_lerror:
+ tolua_error(tolua_S,"#ferror in function 'prepareFileOGG'.",&tolua_err);
+ return 0;
+#endif
+}
+#endif //#ifndef TOLUA_DISABLE
+
+/* method: saveChapterComplete of class  KTools */
+#ifndef TOLUA_DISABLE_tolua_Cocos2d_KTools_saveChapterComplete00
+static int tolua_Cocos2d_KTools_saveChapterComplete00(lua_State* tolua_S)
+{
+#ifndef TOLUA_RELEASE
+ tolua_Error tolua_err;
+ if (
+     !tolua_isusertable(tolua_S,1,"KTools",0,&tolua_err) ||
+     !tolua_isstring(tolua_S,2,0,&tolua_err) ||
+     !tolua_isnumber(tolua_S,3,0,&tolua_err) ||
+     !tolua_isnoobj(tolua_S,4,&tolua_err)
+ )
+  goto tolua_lerror;
+ else
+#endif
+ {
+  const char* book = ((const char*)  tolua_tostring(tolua_S,2,0));
+  int chapter = ((int)  tolua_tonumber(tolua_S,3,0));
+  {
+   KTools::saveChapterComplete(book,chapter);
+  }
+ }
+ return 0;
+#ifndef TOLUA_RELEASE
+ tolua_lerror:
+ tolua_error(tolua_S,"#ferror in function 'saveChapterComplete'.",&tolua_err);
+ return 0;
+#endif
+}
+#endif //#ifndef TOLUA_DISABLE
+
+/* method: isChapterComplete of class  KTools */
+#ifndef TOLUA_DISABLE_tolua_Cocos2d_KTools_isChapterComplete00
+static int tolua_Cocos2d_KTools_isChapterComplete00(lua_State* tolua_S)
+{
+#ifndef TOLUA_RELEASE
+ tolua_Error tolua_err;
+ if (
+     !tolua_isusertable(tolua_S,1,"KTools",0,&tolua_err) ||
+     !tolua_isstring(tolua_S,2,0,&tolua_err) ||
+     !tolua_isnumber(tolua_S,3,0,&tolua_err) ||
+     !tolua_isnoobj(tolua_S,4,&tolua_err)
+ )
+  goto tolua_lerror;
+ else
+#endif
+ {
+  const char* book = ((const char*)  tolua_tostring(tolua_S,2,0));
+  int chapter = ((int)  tolua_tonumber(tolua_S,3,0));
+  {
+   bool ret = KTools::isChapterComplete(book,chapter);
+   tolua_pushboolean(tolua_S,ret);
+  }
+ }
+ return 1;
+#ifndef TOLUA_RELEASE
+ tolua_lerror:
+ tolua_error(tolua_S,"#ferror in function 'isChapterComplete'.",&tolua_err);
  return 0;
 #endif
 }
@@ -73151,6 +73273,10 @@ TOLUA_API int tolua_Cocos2d_open (lua_State* tolua_S)
   tolua_beginmodule(tolua_S,"StoryLayer");
    tolua_function(tolua_S,"create",tolua_Cocos2d_StoryLayer_create00);
   tolua_endmodule(tolua_S);
+  tolua_cclass(tolua_S,"DialogueLayer","DialogueLayer","CCLayer",NULL);
+  tolua_beginmodule(tolua_S,"DialogueLayer");
+   tolua_function(tolua_S,"create",tolua_Cocos2d_DialogueLayer_create00);
+  tolua_endmodule(tolua_S);
   tolua_cclass(tolua_S,"LoadLayer","LoadLayer","CCLayer",NULL);
   tolua_beginmodule(tolua_S,"LoadLayer");
    tolua_function(tolua_S,"create",tolua_Cocos2d_LoadLayer_create00);
@@ -73183,6 +73309,9 @@ TOLUA_API int tolua_Cocos2d_open (lua_State* tolua_S)
   tolua_endmodule(tolua_S);
   tolua_cclass(tolua_S,"KTools","KTools","",NULL);
   tolua_beginmodule(tolua_S,"KTools");
+   tolua_function(tolua_S,"prepareFileOGG",tolua_Cocos2d_KTools_prepareFileOGG00);
+   tolua_function(tolua_S,"saveChapterComplete",tolua_Cocos2d_KTools_saveChapterComplete00);
+   tolua_function(tolua_S,"isChapterComplete",tolua_Cocos2d_KTools_isChapterComplete00);
    tolua_function(tolua_S,"initTableInDB",tolua_Cocos2d_KTools_initTableInDB00);
    tolua_function(tolua_S,"initColumeInDB",tolua_Cocos2d_KTools_initColumeInDB00);
    tolua_function(tolua_S,"prepareTableInDB",tolua_Cocos2d_KTools_prepareTableInDB00);
