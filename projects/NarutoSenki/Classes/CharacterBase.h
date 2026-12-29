@@ -150,6 +150,34 @@ public:
 	// True while a human is holding the ramen button to charge the pool. Walking
 	// is ignored meanwhile (every other action still works and ends the charge).
 	bool				_isHoldingChakraCharge = false;
+	bool				_isBlocking = false; // holding the block button
+	uint32_t			_shieldHP = 4000;	 // block shield, see setDamage
+	HPBar *				_shieldBar = nullptr;
+	// Armor against hit reactions: from a skill / buff, or from blocking.
+	bool				hasHitArmor() const { return _isArmored || _isBlocking; }
+	void				endBlock();		// drops the pose without touching the animation
+	void				refreshShieldBar();
+	float				_shieldRegenTime = 0; // seconds since the block was last let go
+	uint32_t			_shieldRegenFrom = 0; // shield left at that moment
+	void				regenShield(float dt);
+	// Duels / Arcade balance, see tickDuelTimers().
+	bool				_ougiRunning[2] = { false, false }; // skill4 / skill5 animating
+	float				_ougiCooldown[2] = { 0, 0 };
+	bool				_wasKnockedDown = false;
+	float				_blockLockout = 0; // after getting up
+	void				tickDuelTimers(float dt);
+	void				resetDuelTimers();
+	bool				isOugiReady(int index) const { return !_ougiRunning[index] && _ougiCooldown[index] <= 0; }
+	// Blocking AI (Duels / Arcade). True if it used up this AI tick.
+	bool				tickAIBlock(float dt);
+	bool				_aiBlocking = false;
+	bool				_aiSawThreat = false;	// this attack has been rolled for
+	bool				_aiWillBlock = false;
+	float				_aiBlockDelay = 0;		// reaction time left
+	float				_aiBlockLinger = 0;		// keeps the guard up between combo swings
+	uint32_t			_lastBlockedHit = 0;	// full damage of the last blocked hit
+	float				clampedStageX(float x);		// keeps x inside the stage / arena
+	void				guardBreakRecoil(float dir); // hop back, then knockdown
 	// An Ino that is still on the field only so she can be hit while the enemy
 	// plays another hero (see DuelSystem). She does not act while it is set.
 	bool				_isArenaHusk = false;
@@ -572,6 +600,9 @@ public:
 	// walk() to restart at once), which leaves a frozen walk frame when walking
 	// has been switched off. Also clears any leftover walking velocity.
 	void				forceIdleStance();
+	void				startBlock();
+	void				stopBlock();
+	bool				showBlockFrame();
 
 	// The AI's stand-in for holding the ramen button: now and then, while idle
 	// and low on chakra, it charges the shared pool the same way a player does.

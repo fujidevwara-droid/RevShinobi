@@ -56,13 +56,12 @@ public:
 	// status_expbar and expLabel).
 	ProgressTimer *enemy_status_expbar = nullptr;
 	CCLabelBMFont *enemyExpLabel = nullptr;
-	Sprite *enemy_gear1 = nullptr; // decorative frames, gear is off in the arena
-	Sprite *enemy_gear2 = nullptr;
-	Sprite *enemy_gear3 = nullptr;
 	// The enemy's two benched heroes, mirroring the player's switch buttons.
 	// Display only: the AI swaps on its own timer.
 	Sprite *enemyAllyIcon1 = nullptr;
 	Sprite *enemyAllyIcon2 = nullptr;
+	Sprite *allyIcon1 = nullptr; // player bench, mobile Duels / Arcade
+	Sprite *allyIcon2 = nullptr;
 	// The player's swap buttons, one per bench slot.
 	ActionButton *allySwitch1Button = nullptr;
 	ActionButton *allySwitch2Button = nullptr;
@@ -102,6 +101,8 @@ public:
 	CCLabelBMFont *AkaLabel;
 
 	CCLabelBMFont *gameClock;
+	CCLabelBMFont *heroNameLabel = nullptr;
+	CCLabelBMFont *enemyNameLabel = nullptr;
 	Menu *pauseNenu;
 	Menu *gearMenu;
 
@@ -130,6 +131,8 @@ public:
 	void setEXPLose();
 
 	void initHeroInterface();
+	void updateHeroNames(float dt);
+	void updateBlockButton(float dt);
 	void attackButtonClick(ABType type);
 	void gearButtonClick(GearType type);
 	void attackButtonRelease();

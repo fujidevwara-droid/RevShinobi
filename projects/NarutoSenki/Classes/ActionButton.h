@@ -66,6 +66,16 @@ public:
 	void updateChakraCharge(float dt);
 
 	bool _isChargingChakra = false;
+public:
+	// Duel-style modes: item 4 is the hold-to-block button.
+	bool _isBlockButton = false;
+	void startBlocking();
+	void stopBlocking();
+
+private:
+	CharacterBase *_blockingHero = nullptr;
+
+public:
 	CharacterBase *_chargingHero = nullptr; // retained while a charge is running
 	float _chakraChargeHeld = 0.0f; // seconds held in this press
 	void clearOugisMark();

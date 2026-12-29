@@ -154,6 +154,44 @@ CharacterBase::CharacterBase()
 	_affectedByTower = false;
 }
 
+// How each hit type treats a block. Unlike armor, a guard can be beaten.
+// Grabs go straight through it: full damage, and the grab connects.
+static bool piercesGuard(const string &hitType)
+{
+	return hitType == "ct_hit";
+}
+
+// Shield damage multiplier: hits that would knock you down cost more.
+static float guardDamageScale(const string &hitType)
+{
+	if (hitType == "f2_hit" || hitType == "o2_hit" || hitType == "ob_hit")
+		return 2.0f; // the big launchers and heavy ougi hits
+	if (hitType == "f_hit" || hitType == "bf_hit" || hitType == "b_hit" || hitType == "o_hit")
+		return 1.5f; // ordinary knockdowns
+	return 1.0f;
+}
+
+static const uint32_t kBlockShieldMax = 4000;
+static const float kSkill4Cooldown = 1.0f; // Duels / Arcade, from the end of the animation
+static const float kSkill5Cooldown = 1.5f;
+static const float kBlockDelayAfterKnockdown = 0.75f;
+// Story keeps its old rules.
+static bool hasOugiCooldown() { return isDuelMode() && !isStoryMode(); }
+
+static const float kShieldRegenSeconds = 4.0f; // empty to full
+static const float kShieldRegenCurve = 4.0f;   // higher = slower start, faster finish
+// AI blocking
+static const float kAIBlockVsNormal = 0.30f; // chance per attack
+static const float kAIBlockVsSkill = 0.60f;
+static const float kAIReactMin = 0.15f;		 // seconds before the guard goes up
+static const float kAIReactMax = 0.30f;
+static const float kAIBlockLinger = 0.2f;
+static const float kAILowShield = 0.25f;	 // below this: back off, don't start a block
+static const uint32_t kAISmallHit = 540;	 // cheaper to take than to break on
+static const float kBlockPushBack = 6.0f;	 // per hit taken while blocking
+static const float kGuardBreakBack = 40.0f;	 // recoil on a broken shield
+static const float kGuardBreakHeight = 24.0f;
+
 void CharacterBase::setID(const string& name, Role role, Group group)
 {
 }
@@ -289,6 +327,23 @@ void CharacterBase::update(float dt)
 	{
 		_speedItemEffect->setPosition(Vec2(_isFlipped ? getContentSize().width / 2 + 16 : getContentSize().width / 2 - 16,
 			_height));
+	}
+
+	regenShield(dt);
+	tickDuelTimers(dt);
+
+	// Blocking holds its one frame until something else takes the hero over.
+	if (_isBlocking)
+	{
+		if (_isArmored)
+			stopBlock(); // armor from anything else takes over
+		else if (_state == State::IDLE && !_isBenched)
+		{
+			showBlockFrame(); // also wins over an idle animation that got restarted
+			refreshShieldBar(); // the frame size may have changed
+		}
+		else
+			endBlock();
 	}
 
 	// Chakra-charge aura: stays under the feet, and goes away on its own the
@@ -680,6 +735,10 @@ void CharacterBase::acceptAttack(Ref* object)
 					// record the slayer
 					_slayer = attacker;
 
+					// Dropped before the reactions below, so they land as usual.
+					if (_isBlocking && piercesGuard(hitType))
+						stopBlock();
+
 					// flog hurt
 					if (isFlog())
 					{
@@ -722,7 +781,7 @@ void CharacterBase::acceptAttack(Ref* object)
 					{
 						if (hitType == "l_hit")
 						{
-							if (!_isArmored)
+							if (!hasHitArmor())
 							{
 								setKnockLength(32);
 							}
@@ -731,7 +790,7 @@ void CharacterBase::acceptAttack(Ref* object)
 						else if (hitType == "c_hit" ||
 							hitType == "bc_hit")
 						{
-							if (!_isArmored)
+							if (!hasHitArmor())
 							{
 								setKnockLength(1);
 							}
@@ -778,7 +837,7 @@ void CharacterBase::acceptAttack(Ref* object)
 						}
 						else if (hitType == "ts_hit")
 						{
-							if (!_isArmored)
+							if (!hasHitArmor())
 							{
 								setKnockLength(1);
 							}
@@ -806,7 +865,7 @@ void CharacterBase::acceptAttack(Ref* object)
 						}
 						else if (hitType == "sl_hit")
 						{
-							if (!_isArmored)
+							if (!hasHitArmor())
 							{
 								setKnockLength(1);
 							}
@@ -825,7 +884,7 @@ void CharacterBase::acceptAttack(Ref* object)
 							}
 							else
 							{
-								if (!_isArmored)
+								if (!hasHitArmor())
 								{
 									setKnockLength(1);
 								}
@@ -839,7 +898,7 @@ void CharacterBase::acceptAttack(Ref* object)
 									(attacker->_state == State::O2ATTACK ||
 										attacker->_state == State::OATTACK)))
 							{
-								if (!_isArmored)
+								if (!hasHitArmor())
 								{
 									setKnockLength(48);
 								}
@@ -849,7 +908,7 @@ void CharacterBase::acceptAttack(Ref* object)
 						}
 						else if (hitType == "o2_hit")
 						{
-							if (!_isArmored)
+							if (!hasHitArmor())
 							{
 								setKnockLength(1);
 							}
@@ -858,7 +917,7 @@ void CharacterBase::acceptAttack(Ref* object)
 						}
 						else if (hitType == "ob_hit")
 						{
-							if (!_isArmored)
+							if (!hasHitArmor())
 							{
 								setKnockLength(1);
 							}
@@ -989,7 +1048,7 @@ void CharacterBase::acceptAttack(Ref* object)
 										{
 											bool underAttack = false;
 
-											if (!_isArmored)
+											if (!hasHitArmor())
 											{
 												setKnockLength(1);
 											}
@@ -1005,7 +1064,7 @@ void CharacterBase::acceptAttack(Ref* object)
 										}
 										else if (attacker->getName() == HeroEnum::Tobi)
 										{
-											if (!_isArmored)
+											if (!hasHitArmor())
 											{
 												setKnockLength(1);
 											}
@@ -1658,11 +1717,43 @@ void CharacterBase::setDamage(CharacterBase* attacker, const string& effectType,
 		}
 	}
 
+	// Blocking: the shield soaks the whole hit and HP takes only 7.5% of it.
+	bool guardBroken = false;
+	// Away from whoever hit: +1 is to the right.
+	const float awayDir = getPositionX() >= attacker->getPositionX() ? 1.0f : -1.0f;
+	if (_isBlocking)
+	{
+		_lastBlockedHit = realValue;
+		const uint32_t shieldCost = static_cast<uint32_t>(realValue * guardDamageScale(effectType));
+		if (!_inPoisonTick)
+			setPositionX(clampedStageX(getPositionX() + awayDir * kBlockPushBack));
+
+		guardBroken = shieldCost >= _shieldHP;
+		_shieldHP = guardBroken ? 0 : _shieldHP - shieldCost;
+		realValue = (realValue * 75 + 500) / 1000;
+		if (guardBroken)
+		{
+			realValue += 500;
+			stopBlock();
+		}
+		else
+		{
+			refreshShieldBar();
+		}
+	}
+
 #if COCOS2D_DEBUG
 	Debug::PrintDamgeInfo(this, attacker, currentAttacker, attackValue, realValue, effectType);
 #endif
 	setHPValue(getHP() <= realValue ? 0 : getHP() - realValue);
 	checkBossPhase2();
+
+	if (guardBroken && getHP() > 0)
+	{
+		if (isPlayer())
+			getGameLayer()->setSkillFinish(false);
+		guardBreakRecoil(awayDir);
+	}
 
 	if (isClone() && _master && !_master->_isControlled)
 	{
@@ -4678,6 +4769,10 @@ void CharacterBase::attack(ABType type)
 			return;
 	}
 
+	// Still animating or cooling down: nothing happens and no chakra is spent.
+	if ((type == OUGIS1 && !isOugiReady(0)) || (type == OUGIS2 && !isOugiReady(1)))
+		return;
+
 	switch (type)
 	{
 	case NAttack:
@@ -4925,10 +5020,12 @@ void CharacterBase::oAttack(ABType type)
 		case OUGIS1:
 			_state = State::OATTACK;
 			runAction(_skill4Action);
+			_ougiRunning[0] = hasOugiCooldown();
 			break;
 		case OUGIS2:
 			_state = State::O2ATTACK;
 			runAction(_skill5Action);
+			_ougiRunning[1] = hasOugiCooldown();
 			break;
 		default:
 			break;
@@ -5008,7 +5105,7 @@ void CharacterBase::walk(Vec2 direction)
 
 	// Holding the ramen button in the arena: standing still is the one thing
 	// charging asks for. (The held joystick keeps asking; it is just ignored.)
-	if (_isHoldingChakraCharge)
+	if (_isHoldingChakraCharge || _isBlocking)
 		return;
 
 	// A hunting fighter's own AI does not walk out of its swing: it was cancelled and
@@ -5098,7 +5195,7 @@ bool CharacterBase::hurt()
 		_state != State::AIRHURT &&
 		!_isSticking &&
 		!_isCatchOne &&
-		!_isArmored)
+		!hasHitArmor())
 	{
 		for (auto hero : getGameLayer()->_CharacterArray)
 		{
@@ -5157,7 +5254,7 @@ bool CharacterBase::hardHurt(int delayTime, bool isHurtAction, bool isCatch, boo
 		_state != State::AIRHURT &&
 		!_isSticking &&
 		!_isCatchOne &&
-		!_isArmored)
+		!hasHitArmor())
 	{
 		if (_state == State::FLOAT ||
 			_state == State::AIRHURT ||
@@ -5309,7 +5406,7 @@ void CharacterBase::absorb(Vec2 position, bool isImmediate)
 		_state == State::WALK ||
 		_state == State::NATTACK)
 	{
-		if (_isArmored || _isSticking)
+		if (hasHitArmor() || _isSticking)
 			return;
 
 		if (isPlayer())
@@ -5357,7 +5454,7 @@ void CharacterBase::floatUP(float floatHeight, bool isCancelSkill)
 		_state != State::DEAD &&
 		!_isSticking &&
 		!_isCatchOne &&
-		!_isArmored)
+		!hasHitArmor())
 	{
 		for (auto hero : getGameLayer()->_CharacterArray)
 		{
@@ -5433,6 +5530,9 @@ void CharacterBase::knockDown()
 
 void CharacterBase::dead()
 {
+	endBlock(); // update() stops on death
+	_shieldHP = kBlockShieldMax;
+	resetDuelTimers();
 	getGameModeHandler()->onCharacterDead(this);
 	CCNotificationCenter::sharedNotificationCenter()->removeObserver(this, "acceptAttack");
 
@@ -5641,6 +5741,7 @@ void CharacterBase::checkActionFinish(float dt)
 
 void CharacterBase::beginDeparture()
 {
+	endBlock();
 	if (_isBenched || _state == State::DEAD)
 		return;
 
@@ -5719,6 +5820,251 @@ void CharacterBase::killOwnedSummons()
 	}
 }
 
+float CharacterBase::clampedStageX(float x)
+{
+	float minX = stage().originX;
+	float maxX = stage().originX + mapTilesX() * tileW();
+	if (inArena())
+	{
+		const auto arena = getGameLayer()->arenaBounds(stage());
+		minX = arena.minX;
+		maxX = arena.maxX;
+	}
+	return MIN(maxX, MAX(minX, x));
+}
+
+void CharacterBase::guardBreakRecoil(float dir)
+{
+	// Same shape as floatUP(): airborne over _originY, landing in a knockdown.
+	_state = State::FLOAT;
+	stopAllActions();
+	_originY = getPositionY();
+
+	const Vec2 land(clampedStageX(getPositionX() + dir * kGuardBreakBack), getPositionY());
+	auto hop = JumpTo::create(0.35f, land, kGuardBreakHeight, 1);
+	runAction(newSequence(hop, CallFunc::create(std::bind(&CharacterBase::knockDown, this))));
+	if (_floatAction)
+		runAction(_floatAction);
+}
+
+// Exponential refill while not blocking: a slow start that speeds up. The ramp
+// starts over every time the block is let go.
+void CharacterBase::regenShield(float dt)
+{
+	if (_isBlocking || _shieldHP >= kBlockShieldMax || _state == State::DEAD)
+		return;
+
+	if (_shieldRegenTime == 0)
+		_shieldRegenFrom = _shieldHP;
+	_shieldRegenTime += dt;
+
+	const float t = MIN(1.0f, _shieldRegenTime / kShieldRegenSeconds);
+	const float ramp = (expf(kShieldRegenCurve * t) - 1) / (expf(kShieldRegenCurve) - 1);
+	_shieldHP = t >= 1.0f ? kBlockShieldMax
+						  : MIN(kBlockShieldMax, _shieldRegenFrom + static_cast<uint32_t>(ramp * kBlockShieldMax));
+}
+
+bool CharacterBase::tickAIBlock(float dt)
+{
+	if (!isDuelMode() || isStoryMode() || !isHunterAI() || _state == State::DEAD)
+		return false;
+
+	auto &duel = getGameLayer()->duel();
+	const bool mySide = duel.isPlayerSide(this);
+	if (duel.activeHero(mySide) != this)
+		return false; // clones and summons don't block
+	CharacterBase *enemy = duel.activeHero(!mySide);
+	if (!enemy || enemy->getState() == State::DEAD)
+	{
+		if (_aiBlocking)
+			stopBlock();
+		return false;
+	}
+
+	// Is an attack coming this way?
+	const State theirs = enemy->getState();
+	const bool skill = theirs == State::SATTACK || theirs == State::OATTACK || theirs == State::O2ATTACK;
+	const float dx = getPositionX() - enemy->getPositionX();
+	const float dy = fabsf(getPositionY() - enemy->getPositionY());
+	// Skills are wide, so neither facing nor much closeness is asked of them.
+	const bool facingMe = fabsf(dx) < 16 || (dx < 0) == enemy->_isFlipped;
+	const bool threat = skill ? fabsf(dx) < 160 && dy < 48
+							  : theirs == State::NATTACK && facingMe && fabsf(dx) < 56 && dy < 32;
+	const bool lowShield = _shieldHP < kBlockShieldMax * kAILowShield;
+
+	if (threat)
+	{
+		_aiBlockLinger = kAIBlockLinger;
+		if (!_aiSawThreat) // one roll per attack
+		{
+			_aiSawThreat = true;
+			_aiWillBlock = !lowShield && CCRANDOM_0_1() < (skill ? kAIBlockVsSkill : kAIBlockVsNormal);
+			_aiBlockDelay = kAIReactMin + CCRANDOM_0_1() * (kAIReactMax - kAIReactMin);
+		}
+	}
+	else if (_aiBlockLinger > 0)
+	{
+		_aiBlockLinger -= dt;
+	}
+	else
+	{
+		_aiSawThreat = false;
+		_aiWillBlock = false;
+	}
+
+	if (_aiBlocking)
+	{
+		// Held to the end of the attack, however low the shield gets. Only a small
+		// normal hit that would break it is worth taking unguarded.
+		const bool dropEarly = theirs == State::NATTACK && _lastBlockedHit < kAISmallHit && _shieldHP <= _lastBlockedHit;
+		if ((threat || _aiBlockLinger > 0) && !dropEarly)
+			return true;
+		stopBlock();
+		_aiWillBlock = false;
+		return false; // free to counter straight away
+	}
+
+	if (_aiWillBlock && threat)
+	{
+		_aiBlockDelay -= dt;
+		if (_aiBlockDelay <= 0)
+		{
+			_lastBlockedHit = 0;
+			startBlock(); // refused mid-swing or mid-hurt: tries again next tick
+			_aiBlocking = _isBlocking;
+			return _aiBlocking;
+		}
+		return false;
+	}
+
+	// Low shield and no attack to deal with: get some room while it refills.
+	if (lowShield && !threat && fabsf(dx) < 96 && (_state == State::IDLE || _state == State::WALK))
+	{
+		const float away = dx >= 0 ? 1.0f : -1.0f;
+		if (clampedStageX(getPositionX() + away * 32) == getPositionX() + away * 32)
+		{
+			walk(Vec2(away, 0));
+			return true;
+		}
+		// Cornered: fight on.
+	}
+	return false;
+}
+
+void CharacterBase::tickDuelTimers(float dt)
+{
+	const float length[2] = { kSkill4Cooldown, kSkill5Cooldown };
+	const State state[2] = { State::OATTACK, State::O2ATTACK };
+	for (int i = 0; i < 2; ++i)
+	{
+		if (_ougiRunning[i])
+		{
+			// The clock starts once the skill is over, however it ended.
+			if (_state != state[i])
+			{
+				_ougiRunning[i] = false;
+				_ougiCooldown[i] = length[i];
+			}
+		}
+		else if (_ougiCooldown[i] > 0)
+		{
+			_ougiCooldown[i] -= dt;
+		}
+	}
+
+	// Getting up from a knockdown leaves a moment with no guard.
+	const bool down = _state == State::KNOCKDOWN;
+	if (_wasKnockedDown && !down)
+		_blockLockout = kBlockDelayAfterKnockdown;
+	else if (_blockLockout > 0)
+		_blockLockout -= dt;
+	_wasKnockedDown = down;
+}
+
+void CharacterBase::resetDuelTimers()
+{
+	_ougiRunning[0] = _ougiRunning[1] = false;
+	_ougiCooldown[0] = _ougiCooldown[1] = 0;
+	_wasKnockedDown = false;
+	_blockLockout = 0;
+}
+
+bool CharacterBase::showBlockFrame()
+{
+	// Every character's frame is "<name>_Block"; loading the atlas again is a no-op.
+	// The engine crashes on a plist it cannot find, so check first.
+	const char *atlas = "Unit/Duels/BlockFrames.plist";
+	auto files = FileUtils::sharedFileUtils();
+	if (!files->isFileExist(files->fullPathForFilename(atlas)))
+	{
+		CCLOG("Block frames missing: Resources/%s", atlas);
+		return false;
+	}
+	addSprites(atlas);
+	auto frame = getSpriteFrame("{}_Block", getName());
+	if (!frame)
+		return false;
+	setDisplayFrame(frame);
+	return true;
+}
+
+void CharacterBase::startBlock()
+{
+	// Like charging, it only begins from standing or walking.
+	if (_isBlocking || _isBenched || _isArmored || _shieldHP == 0 || _blockLockout > 0 || _wasKnockedDown || (_state != State::IDLE && _state != State::WALK))
+		return;
+
+	// Up before the hero is stood still, so held movement keys cannot restart the walk.
+	_isBlocking = true;
+	forceIdleStance();
+	stopAllActions();
+	if (!showBlockFrame())
+	{
+		stopBlock(); // no block art for this character
+		return;
+	}
+
+	if (!_shieldBar)
+	{
+		addSprites("UI/hpBar/flogBar.plist"); // Duels never spawn flogs, so it may be unloaded
+		_shieldBar = HPBar::create("flog_bar.png");
+		addChild(_shieldBar);
+	}
+	refreshShieldBar();
+}
+
+void CharacterBase::refreshShieldBar()
+{
+	if (!_shieldBar)
+		return;
+	_shieldBar->setVisible(_isBlocking);
+	_shieldBar->setFill(static_cast<float>(_shieldHP) / kBlockShieldMax);
+	// Under the feet, centred.
+	const auto size = _shieldBar->getHPBottom()->getContentSize();
+	_shieldBar->setPosition(Vec2((getContentSize().width - size.width) / 2, -size.height - 2));
+}
+
+void CharacterBase::endBlock()
+{
+	if (_isBlocking)
+		_shieldRegenTime = 0; // regeneration starts from here
+	_isBlocking = false;
+	_aiBlocking = false;
+	if (_shieldBar)
+		_shieldBar->setVisible(false);
+}
+
+void CharacterBase::stopBlock()
+{
+	if (!_isBlocking)
+		return;
+	endBlock();
+
+	// If a skill or a hit already took over, leave its animation alone.
+	if (_state == State::IDLE)
+		forceIdleStance();
+}
+
 void CharacterBase::forceIdleStance()
 {
 	if (_state == State::DEAD)
@@ -5734,6 +6080,7 @@ void CharacterBase::forceIdleStance()
 
 void CharacterBase::enterBench()
 {
+	endBlock();
 	if (_state == State::DEAD)
 		return;
 
@@ -5904,6 +6251,12 @@ CharacterBase::findEnemyBy(const vector<T*>& list, int searchRange, bool masterR
 			}
 		}
 	}
+
+
+	// A Story hunter never holds back because the player is stronger: the retreat
+	// branch in each hero's AI returns before it gets to any skill.
+	if (_storyHunter)
+		friendCombatPoint = MAX(friendCombatPoint, enemyCombatPoint);
 
 	return findSome;
 }
@@ -6228,7 +6581,10 @@ void CharacterBase::pressHuntTarget()
 
 	const float targetY = target->_originY ? target->_originY : target->getPositionY();
 	const Vec2 sp = Vec2(target->getPositionX(), targetY) - getPosition();
-	if (abs(sp.x) > 48 || abs(sp.y) > 24)
+	// A hero's own AI casts its close-range skills within 32. Swinging from 48 here
+	// would get in first every time, so a Story enemy walks all the way in.
+	const float reachX = _storyHunter ? 32.0f : 48.0f;
+	if (abs(sp.x) > reachX || abs(sp.y) > 24)
 	{
 		// Almost straight above or below: no sideways part, or it keeps turning around.
 		walk(Vec2(abs(sp.x) > 8 ? sp.x : 0.0f, sp.y).getNormalized());

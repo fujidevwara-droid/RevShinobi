@@ -399,6 +399,7 @@ public:
 
 		const uint32_t pool = chakra(playerSide);
 		hero->_isCanOugis1 = true;
+		hero->resetDuelTimers(); // a summon always gets its skill
 		hero->attack(OUGIS1);
 		setChakra(playerSide, pool); // the entrance costs nothing
 
@@ -545,6 +546,13 @@ public:
 	// timeout so a stuck state can never leave a ghost on the field).
 	void tickDeparting(float dt)
 	{
+		// Benched heroes are paused, so their shields are refilled from here.
+		for (Hero *hero : _benched)
+		{
+			if (hero && hero->_isBenched)
+				hero->regenShield(dt);
+		}
+
 		for (auto it = _departing.begin(); it != _departing.end();)
 		{
 			it->waited += dt;

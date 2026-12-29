@@ -8,6 +8,8 @@ public:
 
 	void changeBar(const char *szImage);
 	void loseHP(float percent);
+	// Sets the fill only, with none of loseHP's death handling.
+	void setFill(float fraction) { getHPBAR()->setScaleX(fraction); }
 
 	PROP(CharacterBase *, _delegate, Delegate);
 	PROP_PTR(Sprite, hpBottom, HPBottom);

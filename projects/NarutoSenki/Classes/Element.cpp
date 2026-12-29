@@ -169,7 +169,7 @@ void Monster::setAI(float dt)
 				hero->getState() != State::DEAD &&
 				hero->getState() != State::O2ATTACK &&
 				!hero->_isInvincible &&
-				!hero->_isArmored &&
+				!hero->hasHitArmor() &&
 				hero->_isVisable)
 			{
 				Vec2 sp = hero->getPosition() - getPosition();

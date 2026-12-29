@@ -1627,6 +1627,10 @@ void GameLayer::onGameOver(bool isWin)
 {
 	removeKeyEventHandler();
 
+	// Saved here, not on leaving the result screen, so quitting there keeps it
+	if (isWin && isStoryMode())
+		lua_call_func(UiFlowKeys::kOnStoryMatchWon);
+
 	if (_isPause)
 	{
 		_isPause = false;
@@ -2321,7 +2325,15 @@ void GameLayer::keyEventHandle(GLFWwindow* window, int key, int scancode, int ke
 		break;
 		// Item 2
 	case KEY_N:
-		if (keyState)
+		if (isDuelMode())
+		{
+			// Hold to block.
+			if (keyState)
+				_gLayer->_hudLayer->getItem4Button()->startBlocking();
+			else
+				_gLayer->_hudLayer->getItem4Button()->stopBlocking();
+		}
+		else if (keyState)
 			_gLayer->_hudLayer->getItem4Button()->click();
 		break;
 		// Item 3
@@ -2543,7 +2555,13 @@ void GameLayer::keyEventHandle(int key, int keyState)
 	case KEY_B:
 		if (keyState) { if (_gLayer->_isGear) _gLayer->_gearLayer->confirmPurchase(); else _gLayer->_hudLayer->getItem3Button()->click(); } break;
 	case KEY_N:
-		if (keyState) _gLayer->_hudLayer->getItem4Button()->click(); break;
+		if (isDuelMode())
+		{
+			if (keyState) _gLayer->_hudLayer->getItem4Button()->startBlocking();
+			else _gLayer->_hudLayer->getItem4Button()->stopBlocking();
+		}
+		else if (keyState) _gLayer->_hudLayer->getItem4Button()->click();
+		break;
 	case KEY_M:
 		if (keyState) _gLayer->_hudLayer->getItem2Button()->click(); break;
 	case KEY_SPACE:

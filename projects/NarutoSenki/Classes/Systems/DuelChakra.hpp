@@ -48,5 +48,6 @@ namespace DuelChakra
 	}
 
 	inline uint32_t wholeBars(uint32_t pool) { return pool / kBarSize; }
-	inline float percentIntoBar(uint32_t pool) { return (pool % kBarSize) * 100.0f / kBarSize; }
+	// A maxed pool has no next bar to charge, so it reads as full, not empty.
+	inline float percentIntoBar(uint32_t pool) { return pool >= kMax ? 100.0f : (pool % kBarSize) * 100.0f / kBarSize; }
 }

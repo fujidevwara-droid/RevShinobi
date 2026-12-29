@@ -48,6 +48,7 @@ void ActionButton::onEnter()
 
 void ActionButton::onExit()
 {
+	stopBlocking();
 	Sprite::onExit();
 	Director::sharedDirector()->getTouchDispatcher()->removeDelegate(this);
 }
@@ -65,9 +66,14 @@ bool ActionButton::containsTouchLocation(Touch *touch)
 
 bool ActionButton::ccTouchBegan(Touch *touch, Event *event)
 {
-	if (!containsTouchLocation(touch) || _delegate->_isAllButtonLocked)
+	if (!isVisible() || !containsTouchLocation(touch) || _delegate->_isAllButtonLocked)
 	{
 		return false;
+	}
+	if (_isBlockButton)
+	{
+		startBlocking();
+		return true;
 	}
 	// Arena ramen button: hold to charge, there is no click and no cooldown.
 	if (_abType == Item1 && isDuelMode())
@@ -88,6 +94,8 @@ void ActionButton::ccTouchEnded(Touch *touch, Event *event)
 
 	if (_abType == Item1)
 		stopChakraCharge();
+	if (_isBlockButton)
+		stopBlocking();
 }
 
 void ActionButton::ccTouchCancelled(Touch *touch, Event *event)
@@ -96,6 +104,29 @@ void ActionButton::ccTouchCancelled(Touch *touch, Event *event)
 	// "ended"; the charge must not keep running against a finger that is gone.
 	if (_abType == Item1)
 		stopChakraCharge();
+	if (_isBlockButton)
+		stopBlocking();
+}
+
+void ActionButton::startBlocking()
+{
+	auto player = getGameLayer()->currentPlayer;
+	if (_blockingHero || !player || getGameLayer()->isFreezeActive() || (_delegate && _delegate->_isAllButtonLocked))
+		return;
+
+	// Kept until release, in case the player switches hero while holding.
+	_blockingHero = player;
+	_blockingHero->retain();
+	_blockingHero->startBlock();
+}
+
+void ActionButton::stopBlocking()
+{
+	if (!_blockingHero)
+		return;
+	_blockingHero->stopBlock();
+	_blockingHero->release();
+	_blockingHero = nullptr;
 }
 
 void ActionButton::startChakraCharge()
@@ -275,7 +306,8 @@ bool ActionButton::isCanClick()
 			// ougis click solution
 			else if (_abType == OUGIS1)
 			{
-				if (_delegate->getSkillFinish() && _delegate->getOugisEnable(false) && !_isLock && !_delegate->ougisLayer)
+				if (_delegate->getSkillFinish() && _delegate->getOugisEnable(false) && !_isLock && !_delegate->ougisLayer &&
+					getGameLayer()->currentPlayer->isOugiReady(0))
 				{
 					_delegate->costCKR(isDuelMode() ? DuelChakra::kSkill4Cost : 15000, false);
 					return true;
@@ -283,7 +315,8 @@ bool ActionButton::isCanClick()
 			}
 			else if (_abType == OUGIS2)
 			{
-				if (_delegate->getSkillFinish() && _delegate->getOugisEnable(true) && !_isLock && !_delegate->ougisLayer)
+				if (_delegate->getSkillFinish() && _delegate->getOugisEnable(true) && !_isLock && !_delegate->ougisLayer &&
+					getGameLayer()->currentPlayer->isOugiReady(1))
 				{
 					_delegate->costCKR(isDuelMode() ? DuelChakra::kSkill5Cost : 25000, true);
 					return true;

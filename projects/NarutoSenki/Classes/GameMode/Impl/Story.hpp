@@ -15,7 +15,7 @@
 //     enemy that is on the field does not.
 //   - The maps are the story's own (Story/Normal scrolls, Story/Duels is a fixed
 //     arena), chosen by name. The story script starts a stage with
-//     startStoryGame() (see UI/StoryLayer.cpp).
+//     startStoryGame() (see UI/DialogueLayer.cpp).
 class ModeStory : public ModeDuels
 {
 public:
@@ -48,6 +48,9 @@ public:
 	void setStoryMap(const MapChoice &map) { _map = map; }
 
 	MapChoice getMapChoice() override { return _map; }
+
+	// Level, coins and HP like any duelist. Chakra is the enemy side's pool.
+	void equipStageEnemy(Hero *hero) override { equip(hero, false); }
 
 	bool showsEnemyHud() const override { return false; }
 	bool endsOnSideEliminated(bool playerSide) const override { return playerSide; }

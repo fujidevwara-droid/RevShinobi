@@ -427,7 +427,7 @@ private:
 		Director::sharedDirector()->getRunningScene()->addChild(cover, 1000);
 	}
 
-	// Pushes a scene over the match, like the pause menu, and lets Lua put a StoryLayer
+	// Pushes a scene over the match, like the pause menu, and lets Lua put a DialogueLayer
 	// on it. False if the dialogue file is missing or fails to load.
 	bool showDialogue(const Event& e)
 	{
@@ -738,6 +738,9 @@ private:
 		static int nextCharId = 200; // apart from the duelists' ids
 		const Group group = _layer->currentPlayer->getGroup() == Group::Konoha ? Group::Akatsuki : Group::Konoha;
 		e.enemy = _layer->addHero(e.enemyName, Role::Com, group, e.position, nextCharId++);
+		getGameModeHandler()->equipStageEnemy(e.enemy);
+		// Should read level 6 and twice the normal HP.
+		CCLOG("Story enemy %s: level %d, max HP %d", e.enemyName.c_str(), (int)e.enemy->getLV(), (int)e.enemy->getMaxHP());
 
 		if (auto hud = _layer->getHudLayer())
 			hud->addStoryEnemyIcon(e.enemy);
@@ -764,6 +767,9 @@ private:
 			e.done = true;
 			return true;
 		}
+
+		// Not in the duel roster, so the pool does not ready her ultimates by itself.
+		_layer->duel().syncFlags(enemy, false);
 
 		if (!enemy->_storyHunter && enemy->getPosition().getDistance(player->getPosition()) <= e.sight)
 		{

@@ -10,8 +10,7 @@
 //
 // Where every HUD element sits is data, not code: a table of rows
 // { element, platform, mode, screen anchor, x, y, scale } in the generated block below.
-// Edit it with DebugTool.exe (HUD editor); the block between the HUDLAYOUT markers is
-// rewritten on every save, everything else in this file is hand written.
+// Edit the tables below by hand.
 //
 // position = screen anchor point + (x, y)   (design units, Y up, like setPosition)
 // ---------------------------------------------------------------------------------------
@@ -96,6 +95,10 @@ enum class Elem
 	EnemyGear3,
 	EnemyAllyIcon1,
 	EnemyAllyIcon2,
+	AllyIcon1,
+	AllyIcon2,
+	HeroName,
+	EnemyName,
 	Count
 };
 
@@ -110,38 +113,45 @@ struct Row
 
 static const Row kRows[] = {
 	// Status bar background
-	{ Elem::StatusBar, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 0.0f, -106.0f, 1.0f },
-	{ Elem::StatusBar, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 0.0f, -106.0f, 1.0f },
+	{ Elem::StatusBar, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 0.0f, -90.0f, 0.45f },
+	{ Elem::StatusBar, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 0.0f, -90.0f, 0.45f },
 	// HP half ring
-	{ Elem::HpBar, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 53.0f, -54.0f, 1.0f },
-	{ Elem::HpBar, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 53.0f, -54.0f, 1.0f },
+	{ Elem::HpBar, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 178.0f, -27.0f, 0.45f },
+	{ Elem::HpBar, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 178.0f, -27.5f, 0.45f },
 	// HP ring backdrop
-	{ Elem::HpMark, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 54.0f, -105.0f, 1.0f },
-	{ Elem::HpMark, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 54.0f, -105.0f, 1.0f },
+	{ Elem::HpMark, Platform::Desktop, Mode::Normal, Anchor::TopLeft, -112.0f, -171.0f, 1.0f },
+	{ Elem::HpMark, Platform::Mobile, Mode::Normal, Anchor::TopLeft, -77.0f, -247.0f, 1.0f },
 	// Chakra / EXP ring (empty in game)
-	{ Elem::ExpBar, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 54.0f, -54.0f, 1.0f },
-	{ Elem::ExpBar, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 54.0f, -54.0f, 1.0f },
+	{ Elem::ExpBar, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 172.0f, -42.5f, 0.45f },
+	{ Elem::ExpBar, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 172.0f, -42.5f, 0.45f },
+	{ Elem::ExpBar, Platform::Mobile, Mode::Duel, Anchor::TopLeft, 172.0f, -42.0f, 0.45f },
 	// Character avatar
-	{ Elem::Avatar, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 0.0f, 0.0f, 1.0f },
-	{ Elem::Avatar, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 0.0f, 0.0f, 1.0f },
+	{ Elem::Avatar, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 24.0f, -6.0f, 0.45f },
+	{ Elem::Avatar, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 24.0f, -6.0f, 0.45f },
 	// HP number
-	{ Elem::HpLabel, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 0.0f, -54.0f, 0.35f },
-	{ Elem::HpLabel, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 0.0f, -54.0f, 0.35f },
+	{ Elem::HpLabel, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 112.0f, -32.0f, 0.25f },
+	{ Elem::HpLabel, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 112.0f, -32.5f, 0.25f },
 	// EXP percent / chakra bars
-	{ Elem::ExpLabel, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 94.0f, -54.0f, 0.35f },
-	{ Elem::ExpLabel, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 94.0f, -54.0f, 0.35f },
+	{ Elem::ExpLabel, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 122.0f, -48.0f, 0.25f },
+	{ Elem::ExpLabel, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 122.0f, -48.0f, 0.25f },
 	// Coins
-	{ Elem::CoinLabel, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 121.0f, -61.0f, 1.0f },
-	{ Elem::CoinLabel, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 121.0f, -61.0f, 1.0f },
+	{ Elem::CoinLabel, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 107.0f, -65.0f, 1.0f },
+	{ Elem::CoinLabel, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 110.0f, -66.0f, 1.0f },
 	// Gear slot 1
-	{ Elem::Gear1, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 0.0f, -92.0f, 1.0f },
-	{ Elem::Gear1, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 0.0f, -92.0f, 1.0f },
+	{ Elem::Gear1, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 34.0f, -87.0f, 0.55f },
+	{ Elem::Gear1, Platform::Desktop, Mode::Duel, Anchor::TopLeft, -35.0f, -127.0f, 0.55f },
+	{ Elem::Gear1, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 34.0f, -87.0f, 0.55f },
+	{ Elem::Gear1, Platform::Mobile, Mode::Duel, Anchor::TopLeft, -29.0f, -117.0f, 0.55f },
 	// Gear slot 2
-	{ Elem::Gear2, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 35.0f, -112.0f, 1.0f },
-	{ Elem::Gear2, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 35.0f, -112.0f, 1.0f },
+	{ Elem::Gear2, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 58.0f, -86.0f, 0.55f },
+	{ Elem::Gear2, Platform::Desktop, Mode::Duel, Anchor::TopLeft, -29.0f, -69.0f, 0.55f },
+	{ Elem::Gear2, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 58.0f, -86.0f, 0.55f },
+	{ Elem::Gear2, Platform::Mobile, Mode::Duel, Anchor::TopLeft, -31.0f, -89.0f, 0.55f },
 	// Gear slot 3
-	{ Elem::Gear3, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 70.0f, -92.0f, 1.0f },
-	{ Elem::Gear3, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 70.0f, -92.0f, 1.0f },
+	{ Elem::Gear3, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 78.0f, -71.0f, 0.55f },
+	{ Elem::Gear3, Platform::Desktop, Mode::Duel, Anchor::TopLeft, -29.0f, -38.0f, 0.55f },
+	{ Elem::Gear3, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 78.0f, -71.0f, 0.55f },
+	{ Elem::Gear3, Platform::Mobile, Mode::Duel, Anchor::TopLeft, -25.0f, -48.0f, 0.55f },
 	// Game clock
 	{ Elem::GameClock, Platform::Desktop, Mode::Normal, Anchor::BottomLeft, 25.0f, 0.0f, 0.4f },
 	{ Elem::GameClock, Platform::Mobile, Mode::Normal, Anchor::BottomLeft, 25.0f, 0.0f, 0.4f },
@@ -172,6 +182,7 @@ static const Row kRows[] = {
 	// Item 2 (gear item: trap)
 	{ Elem::Item2, Platform::Desktop, Mode::Normal, Anchor::BottomRight, -44.0f, 71.0f, 0.8f },
 	{ Elem::Item2, Platform::Mobile, Mode::Normal, Anchor::BottomRight, -44.0f, 123.0f, 1.0f },
+	{ Elem::Item2, Platform::Mobile, Mode::Duel, Anchor::BottomRight, -55.0f, 168.0f, 1.0f },
 	// Item 3 (gear item: speed up / stealth)
 	{ Elem::Item3, Platform::Desktop, Mode::Normal, Anchor::BottomRight, -108.0f, 2.0f, 0.8f },
 	{ Elem::Item3, Platform::Mobile, Mode::Normal, Anchor::BottomRight, -264.0f, 2.0f, 1.0f },
@@ -214,47 +225,62 @@ static const Row kRows[] = {
 	{ Elem::SpcReport, Platform::Desktop, Mode::Normal, Anchor::TopCenter, 0.0f, -105.0f, 1.0f },
 	{ Elem::SpcReport, Platform::Mobile, Mode::Normal, Anchor::TopCenter, 0.0f, -105.0f, 1.0f },
 	// Swap button, bench hero 1
-	{ Elem::AllySwitch1, Platform::Desktop, Mode::Duel, Anchor::TopLeft, 0.0f, -92.0f, 1.0f },
-	{ Elem::AllySwitch1, Platform::Mobile, Mode::Duel, Anchor::TopLeft, 0.0f, -92.0f, 1.0f },
+	{ Elem::AllySwitch1, Platform::Desktop, Mode::Duel, Anchor::TopLeft, 58.0f, -87.0f, 0.65f },
+	{ Elem::AllySwitch1, Platform::Mobile, Mode::Duel, Anchor::TopLeft, 630.0f, -221.0f, 1.0f },
 	// Swap button, bench hero 2
-	{ Elem::AllySwitch2, Platform::Desktop, Mode::Duel, Anchor::TopLeft, 70.0f, -92.0f, 1.0f },
-	{ Elem::AllySwitch2, Platform::Mobile, Mode::Duel, Anchor::TopLeft, 70.0f, -92.0f, 1.0f },
+	{ Elem::AllySwitch2, Platform::Desktop, Mode::Duel, Anchor::TopLeft, 79.0f, -72.0f, 0.6f },
+	{ Elem::AllySwitch2, Platform::Mobile, Mode::Duel, Anchor::TopLeft, 672.0f, -197.0f, 1.0f },
 	// Enemy status bar background
-	{ Elem::EnemyStatusBar, Platform::Desktop, Mode::Duel, Anchor::TopRight, 0.0f, -106.0f, 1.0f },
-	{ Elem::EnemyStatusBar, Platform::Mobile, Mode::Duel, Anchor::TopRight, 0.0f, -106.0f, 1.0f },
+	{ Elem::EnemyStatusBar, Platform::Desktop, Mode::Duel, Anchor::TopRight, 0.0f, -90.0f, 0.45f },
+	{ Elem::EnemyStatusBar, Platform::Mobile, Mode::Duel, Anchor::TopRight, 0.0f, -90.0f, 0.45f },
 	// Enemy HP half ring
-	{ Elem::EnemyHpBar, Platform::Desktop, Mode::Duel, Anchor::TopRight, -53.0f, -54.0f, 1.0f },
-	{ Elem::EnemyHpBar, Platform::Mobile, Mode::Duel, Anchor::TopRight, -53.0f, -54.0f, 1.0f },
+	{ Elem::EnemyHpBar, Platform::Desktop, Mode::Duel, Anchor::TopRight, -178.0f, -27.0f, 0.45f },
+	{ Elem::EnemyHpBar, Platform::Mobile, Mode::Duel, Anchor::TopRight, -178.0f, -27.5f, 0.45f },
 	// Enemy HP ring backdrop
-	{ Elem::EnemyHpMark, Platform::Desktop, Mode::Duel, Anchor::TopRight, -54.0f, -105.0f, 1.0f },
-	{ Elem::EnemyHpMark, Platform::Mobile, Mode::Duel, Anchor::TopRight, -54.0f, -105.0f, 1.0f },
+	{ Elem::EnemyHpMark, Platform::Desktop, Mode::Duel, Anchor::TopRight, 62.0f, -191.0f, 1.0f },
+	{ Elem::EnemyHpMark, Platform::Mobile, Mode::Duel, Anchor::TopRight, 67.0f, -154.0f, 1.0f },
 	// Enemy chakra ring (empty in game)
-	{ Elem::EnemyExpBar, Platform::Desktop, Mode::Duel, Anchor::TopRight, -54.0f, -54.0f, 1.0f },
-	{ Elem::EnemyExpBar, Platform::Mobile, Mode::Duel, Anchor::TopRight, -54.0f, -54.0f, 1.0f },
+	{ Elem::EnemyExpBar, Platform::Desktop, Mode::Duel, Anchor::TopRight, -172.0f, -42.5f, 0.45f },
+	{ Elem::EnemyExpBar, Platform::Mobile, Mode::Duel, Anchor::TopRight, -172.0f, -42.0f, 0.45f },
 	// Enemy avatar
-	{ Elem::EnemyAvatar, Platform::Desktop, Mode::Duel, Anchor::TopRight, 0.0f, 0.0f, 1.0f },
-	{ Elem::EnemyAvatar, Platform::Mobile, Mode::Duel, Anchor::TopRight, 0.0f, 0.0f, 1.0f },
+	{ Elem::EnemyAvatar, Platform::Desktop, Mode::Duel, Anchor::TopRight, -24.0f, -6.0f, 0.45f },
+	{ Elem::EnemyAvatar, Platform::Mobile, Mode::Duel, Anchor::TopRight, -24.0f, -6.0f, 0.45f },
 	// Enemy HP number
-	{ Elem::EnemyHpLabel, Platform::Desktop, Mode::Duel, Anchor::TopRight, 0.0f, -54.0f, 0.35f },
-	{ Elem::EnemyHpLabel, Platform::Mobile, Mode::Duel, Anchor::TopRight, 0.0f, -54.0f, 0.35f },
+	{ Elem::EnemyHpLabel, Platform::Desktop, Mode::Duel, Anchor::TopRight, -112.0f, -32.0f, 0.25f },
+	{ Elem::EnemyHpLabel, Platform::Mobile, Mode::Duel, Anchor::TopRight, -112.0f, -32.0f, 0.25f },
 	// Enemy chakra bars
-	{ Elem::EnemyExpLabel, Platform::Desktop, Mode::Duel, Anchor::TopRight, -94.0f, -54.0f, 0.35f },
-	{ Elem::EnemyExpLabel, Platform::Mobile, Mode::Duel, Anchor::TopRight, -94.0f, -54.0f, 0.35f },
+	{ Elem::EnemyExpLabel, Platform::Desktop, Mode::Duel, Anchor::TopRight, -122.0f, -48.0f, 0.25f },
+	{ Elem::EnemyExpLabel, Platform::Mobile, Mode::Duel, Anchor::TopRight, -122.0f, -48.0f, 0.25f },
 	// Enemy gear frame 1
-	{ Elem::EnemyGear1, Platform::Desktop, Mode::Duel, Anchor::TopRight, 0.0f, -92.0f, 1.0f },
-	{ Elem::EnemyGear1, Platform::Mobile, Mode::Duel, Anchor::TopRight, 0.0f, -92.0f, 1.0f },
+	{ Elem::EnemyGear1, Platform::Desktop, Mode::Duel, Anchor::TopRight, 44.0f, -98.0f, 1.0f },
+	{ Elem::EnemyGear1, Platform::Mobile, Mode::Duel, Anchor::TopRight, 44.0f, -112.0f, 1.0f },
 	// Enemy gear frame 2
-	{ Elem::EnemyGear2, Platform::Desktop, Mode::Duel, Anchor::TopRight, -35.0f, -112.0f, 1.0f },
-	{ Elem::EnemyGear2, Platform::Mobile, Mode::Duel, Anchor::TopRight, -35.0f, -112.0f, 1.0f },
+	{ Elem::EnemyGear2, Platform::Desktop, Mode::Duel, Anchor::TopRight, 44.0f, -156.0f, 1.0f },
+	{ Elem::EnemyGear2, Platform::Mobile, Mode::Duel, Anchor::TopRight, 56.0f, -104.0f, 1.0f },
 	// Enemy gear frame 3
-	{ Elem::EnemyGear3, Platform::Desktop, Mode::Duel, Anchor::TopRight, -70.0f, -92.0f, 1.0f },
-	{ Elem::EnemyGear3, Platform::Mobile, Mode::Duel, Anchor::TopRight, -70.0f, -92.0f, 1.0f },
+	{ Elem::EnemyGear3, Platform::Desktop, Mode::Duel, Anchor::TopRight, 45.0f, -208.0f, 1.0f },
+	{ Elem::EnemyGear3, Platform::Mobile, Mode::Duel, Anchor::TopRight, 62.0f, -112.0f, 1.0f },
 	// Enemy bench icon 1
-	{ Elem::EnemyAllyIcon1, Platform::Desktop, Mode::Duel, Anchor::TopRight, 0.0f, -92.0f, 1.0f },
-	{ Elem::EnemyAllyIcon1, Platform::Mobile, Mode::Duel, Anchor::TopRight, 0.0f, -92.0f, 1.0f },
+	{ Elem::EnemyAllyIcon1, Platform::Desktop, Mode::Duel, Anchor::TopRight, -58.0f, -87.0f, 0.6f },
+	{ Elem::EnemyAllyIcon1, Platform::Mobile, Mode::Duel, Anchor::TopRight, -58.0f, -87.0f, 0.6f },
 	// Enemy bench icon 2
-	{ Elem::EnemyAllyIcon2, Platform::Desktop, Mode::Duel, Anchor::TopRight, -70.0f, -92.0f, 1.0f },
-	{ Elem::EnemyAllyIcon2, Platform::Mobile, Mode::Duel, Anchor::TopRight, -70.0f, -92.0f, 1.0f },
+	{ Elem::EnemyAllyIcon2, Platform::Desktop, Mode::Duel, Anchor::TopRight, -79.0f, -72.0f, 0.6f },
+	{ Elem::EnemyAllyIcon2, Platform::Mobile, Mode::Duel, Anchor::TopRight, -79.0f, -72.0f, 0.6f },
+	// Bench icon 1 (mobile)
+	{ Elem::AllyIcon1, Platform::Desktop, Mode::Duel, Anchor::TopLeft, 58.0f, -87.0f, 0.6f },
+	{ Elem::AllyIcon1, Platform::Mobile, Mode::Duel, Anchor::TopLeft, 58.0f, -87.0f, 0.6f },
+	// Bench icon 2 (mobile)
+	{ Elem::AllyIcon2, Platform::Desktop, Mode::Duel, Anchor::TopLeft, 79.0f, -72.0f, 0.6f },
+	{ Elem::AllyIcon2, Platform::Mobile, Mode::Duel, Anchor::TopLeft, 79.0f, -72.0f, 0.6f },
+	// Hero name
+	{ Elem::HeroName, Platform::Desktop, Mode::Normal, Anchor::TopLeft, 93.0f, -13.0f, 0.4f },
+	{ Elem::HeroName, Platform::Mobile, Mode::Normal, Anchor::TopLeft, 93.0f, -13.0f, 0.4f },
+	{ Elem::HeroName, Platform::Mobile, Mode::Duel, Anchor::TopLeft, 93.0f, -13.0f, 0.4f },
+	// Enemy name
+	{ Elem::EnemyName, Platform::Desktop, Mode::Normal, Anchor::MiddleRight, 53.0f, 4.0f, 0.6f },
+	{ Elem::EnemyName, Platform::Desktop, Mode::Duel, Anchor::TopRight, -93.0f, -13.0f, 0.4f },
+	{ Elem::EnemyName, Platform::Mobile, Mode::Normal, Anchor::MiddleRight, -129.0f, 197.0f, 0.6f },
+	{ Elem::EnemyName, Platform::Mobile, Mode::Duel, Anchor::TopRight, -93.0f, -13.0f, 0.4f },
 };
 
 // Z order of every element, in the order of enum class Elem (HudLayout::z()).
@@ -307,18 +333,31 @@ static const int kZ[] = {
 	200, // EnemyGear3
 	200, // EnemyAllyIcon1
 	200, // EnemyAllyIcon2
+	200, // AllyIcon1
+	200, // AllyIcon2
+	200, // HeroName
+	200, // EnemyName
 };
 // HUDLAYOUT:END
 
-// Replacement images of HUD sprites, per game mode. Edit with DebugTool.exe (HUD editor, Sprite image).
+// Replacement images of HUD sprites, per game mode.
 // HUDSKINS:BEGIN
 // Generated by DebugTool.exe (HUD editor, Sprite image). Do not edit by hand: the block is rewritten on
 // every save. Normal and Duel are separate: a sprite replaced in one mode is untouched in the other.
 // Image paths are relative to the Resources folder. No replacement: the game keeps its own image.
+// skin StatusBar mode=Duel image=@status_bar_bg2.png
+// skin EnemyStatusBar mode=Duel image=@status_bar_bg2.png
 inline const char *skinImage(Elem e, bool duel)
 {
-	(void)e;
-	(void)duel;
+	if (duel)
+	{
+		switch (e)
+		{
+		case Elem::StatusBar: return "@status_bar_bg2.png";
+		case Elem::EnemyStatusBar: return "@status_bar_bg2.png";
+		default: break;
+		}
+	}
 	return nullptr;
 }
 // HUDSKINS:END
@@ -479,36 +518,70 @@ inline void addCustomSprites(Node *layer)
 // HUDSPRITES:END
 } // namespace HudLayout
 
-// Bar update code (HP / CKR): Rotate is the original behavior. Edit with DebugTool.exe.
+// HP / CKR bar updates: the bars scale towards one edge.
 // HUDBARS:BEGIN
 // Generated by DebugTool.exe (HUD editor, Layout menu > HP / CKR bar update). Do not edit by hand:
 // the block is rewritten on every save. Rotate is the game's own behavior and the default.
-// bar PlayerHp mode=Rotate
-// bar PlayerCkr mode=Rotate
-// bar EnemyHp mode=Rotate
-// bar EnemyCkr mode=Rotate
+// bar PlayerHp mode=Scale axis=X anchor=Left
+// bar PlayerCkr mode=Scale axis=X anchor=Left
+// bar EnemyHp mode=Scale axis=X anchor=Right
+// bar EnemyCkr mode=Scale axis=X anchor=Right
 namespace HudBars
 {
+// Scale mode helper. anchor: 0 Left / Top, 1 Center, 2 Right / Bottom (the edge that stays put).
+inline void scaleBar(Node *bar, HudLayout::Elem e, float fraction, bool alongX, int anchor, bool mirrorX, bool animate)
+{
+	const float f = fraction < 0.0f ? 0.0f : (fraction > 1.0f ? 1.0f : fraction);
+	const float base = HudLayout::scale(e);
+	const Vec2 pos = HudLayout::position(e);
+	const Size cs = bar->getContentSize();
+	const float dir = anchor == 0 ? -1.0f : (anchor == 2 ? 1.0f : 0.0f);
+	float sx = base, sy = base, px = pos.x, py = pos.y;
+	if (alongX)
+	{
+		sx = base * f;
+		px += dir * cs.width * base * 0.5f * (1.0f - f);
+	}
+	else
+	{
+		sy = base * f;
+		py += dir * cs.height * base * 0.5f * (1.0f - f);
+	}
+	if (mirrorX)
+		sx = -sx;
+	bar->stopAllActions();
+	if (animate)
+		bar->runAction(Spawn::create(ScaleTo::create(0.2f, sx, sy), MoveTo::create(0.2f, Vec2(px, py)), nullptr));
+	else
+	{
+		bar->setScaleX(sx);
+		bar->setScaleY(sy);
+		bar->setPosition(Vec2(px, py));
+	}
+}
+
 inline void setPlayerHp(Sprite *bar, float percent)
 {
-	bar->runAction(RotateTo::create(0.2f, -((1 - percent) * 180), -((1 - percent) * 180)));
+	scaleBar(bar, HudLayout::Elem::HpBar, percent, true, 0, false, true);
 }
 
 inline void setPlayerCkr(ProgressTimer *bar, float rawPercent, float fraction)
 {
-	(void)fraction;
-	bar->setPercentage(rawPercent);
+	(void)rawPercent;
+	bar->setPercentage(100);
+	scaleBar(bar, HudLayout::Elem::ExpBar, fraction, true, 0, false, false);
 }
 
 inline void setEnemyHp(Sprite *bar, float percent)
 {
-	bar->runAction(RotateTo::create(0.2f, (1 - percent) * 180, (1 - percent) * 180));
+	scaleBar(bar, HudLayout::Elem::EnemyHpBar, percent, true, 2, false, true);
 }
 
 inline void setEnemyCkr(ProgressTimer *bar, float rawPercent, float fraction)
 {
-	(void)fraction;
-	bar->setPercentage(rawPercent);
+	(void)rawPercent;
+	bar->setPercentage(100);
+	scaleBar(bar, HudLayout::Elem::EnemyExpBar, fraction, true, 2, true, false);
 }
 } // namespace HudBars
 // HUDBARS:END
@@ -707,7 +780,10 @@ void HudLayer::initGearButton(const string &charName)
 	// Top left corner of the avatar is the layout point (avatars differ in height).
 	gearMenuSprite->setAnchorPoint(Vec2(0, 1));
 	gearMenu = Menu::create(gearMenuSprite, nullptr);
-	HudLayout::place(gearMenu, HudLayout::Elem::Avatar);
+	// Scale the avatar, not the menu: a menu is screen sized and scales around
+	// the middle of the screen, which would carry the avatar off it.
+	HudLayout::placePos(gearMenu, HudLayout::Elem::Avatar);
+	gearMenuSprite->setScale(HudLayout::scale(HudLayout::Elem::Avatar));
 	gearMenu->setTouchPriority(10);
 	addChild(gearMenu, HudLayout::z(HudLayout::Elem::Avatar));
 }
@@ -732,8 +808,112 @@ void HudLayer::playGameOpeningAnimation()
 	openingSprite->runAction(tempAction);
 }
 
+// Display name of each character, from ns.nameToCharacters (lua/class/basic.lua).
+static const char *displayName(const string &charName)
+{
+	static std::unordered_map<string, string> names; // character -> display name
+	if (names.empty())
+	{
+		lua_State *L = CCLuaEngine::defaultEngine()->getLuaStack()->getLuaState();
+		const int top = lua_gettop(L);
+		lua_getglobal(L, "ns");
+		if (lua_istable(L, -1))
+			lua_getfield(L, -1, "nameToCharacters");
+		if (lua_istable(L, -1))
+		{
+			const int table = lua_gettop(L);
+			for (lua_pushnil(L); lua_next(L, table) != 0; lua_pop(L, 1))
+			{
+				// key = display name, value = list of characters
+				if (lua_type(L, -2) != LUA_TSTRING || !lua_istable(L, -1))
+					continue;
+				const string display = lua_tostring(L, -2);
+				const int list = lua_gettop(L);
+				for (int i = 1;; ++i)
+				{
+					lua_rawgeti(L, list, i);
+					const char *character = lua_tostring(L, -1);
+					if (character)
+						names[character] = display;
+					lua_pop(L, 1);
+					if (!character)
+						break;
+				}
+			}
+		}
+		lua_settop(L, top);
+	}
+	auto it = names.find(charName);
+	return it == names.end() ? nullptr : it->second.c_str();
+}
+
+// Names not in the table (puppets and the like) keep the last one shown.
+static void showName(CCLabelBMFont *label, CharacterBase *character)
+{
+	if (!label || !character)
+		return;
+	const char *name = displayName(character->getName());
+	if (name && strcmp(label->getString(), name) != 0)
+		label->setString(name);
+}
+
+// Armor from anything else replaces blocking, so the button goes away meanwhile.
+void HudLayer::updateBlockButton(float dt)
+{
+	auto player = getGameLayer()->currentPlayer;
+	if (!player || !item4Button)
+		return;
+	const bool armored = player->_isArmored;
+	if (armored)
+		item4Button->stopBlocking();
+	// Otherwise it follows the skill buttons, which cutscenes hide.
+	item4Button->setVisible(!armored && skill1Button->isVisible());
+
+	// Grey while skill4 / skill5 cannot be cast again yet.
+	ActionButton *ougiButtons[2] = { skill4Button, skill5Button };
+	for (int i = 0; i < 2; ++i)
+	{
+		if (ougiButtons[i])
+			ougiButtons[i]->setColor(player->isOugiReady(i) ? Color3B{ 255, 255, 255 } : Color3B{ 90, 90, 90 });
+	}
+}
+
+// Polled, so switching, transforming and boss phases are all covered.
+void HudLayer::updateHeroNames(float dt)
+{
+	showName(heroNameLabel, getGameLayer()->currentPlayer);
+	if (enemyNameLabel)
+		showName(enemyNameLabel, getGameLayer()->duel().activeHero(false));
+}
+
 void HudLayer::initHeroInterface()
 {
+	// Name labels. Each is anchored on its screen edge side, so longer names
+	// only grow towards the middle.
+	if (!heroNameLabel)
+	{
+		// A missing font file would crash the label, so fall back to the old one.
+		const char *nameFont = CCFileUtils::sharedFileUtils()->isFileExist(
+								   CCFileUtils::sharedFileUtils()->fullPathForFilename("Fonts/title_white.fnt"))
+								   ? "Fonts/title_white.fnt"
+								   : "Fonts/title.fnt";
+
+		heroNameLabel = CCLabelBMFont::create(" ", nameFont);
+		heroNameLabel->setAnchorPoint(Vec2(0, 0.5f));
+		HudLayout::place(heroNameLabel, HudLayout::Elem::HeroName);
+		addChild(heroNameLabel, HudLayout::z(HudLayout::Elem::HeroName));
+
+		// The enemy's name only where there is an enemy status: Duels / Arcade.
+		if (getGameModeHandler()->showsEnemyHud())
+		{
+			enemyNameLabel = CCLabelBMFont::create(" ", nameFont);
+			enemyNameLabel->setAnchorPoint(Vec2(1, 0.5f));
+			HudLayout::place(enemyNameLabel, HudLayout::Elem::EnemyName);
+			addChild(enemyNameLabel, HudLayout::z(HudLayout::Elem::EnemyName));
+		}
+		schedule(schedule_selector(HudLayer::updateHeroNames), 0.1f);
+	}
+
 #if DEBUG || CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID || CC_TARGET_PLATFORM == CC_PLATFORM_IOS
 	// init the joyStick
 	_joyStick = JoyStick::create();
@@ -930,6 +1110,14 @@ void HudLayer::initHeroInterface()
 	item4Button->_isLock = true;
 	HudLayout::addToBatch(this, uiBatch, item4Button, HudLayout::Elem::Item4);
 	item4Button->setVisible(false);
+	if (isDuelMode())
+	{
+		// No gear here, so this button blocks instead.
+		item4Button->_isBlockButton = true;
+		item4Button->_isLock = false;
+		item4Button->setVisible(true);
+		schedule(schedule_selector(HudLayer::updateBlockButton), 0.05f);
+	}
 
 	// Position and scale of the action buttons come from the HUD layout; it has a separate
 	// layout for desktop and mobile (the old #if block lived here).
@@ -1065,6 +1253,22 @@ void HudLayer::initHeroInterface()
 		}
 		schedule(schedule_selector(HudLayer::updateAllySwitchButtons), 0.1f);
 
+		// Mobile Duels / Arcade: the swap buttons sit elsewhere, so show the
+		// player's bench where the enemy's is shown on the other side.
+		if (HudLayout::currentPlatform() == HudLayout::Platform::Mobile && !isStoryMode())
+		{
+			Sprite **allyIcons[2] = { &allyIcon1, &allyIcon2 };
+			const HudLayout::Elem allyElems[2] = { HudLayout::Elem::AllyIcon1, HudLayout::Elem::AllyIcon2 };
+			for (size_t i = 0; i < 2 && i < playerBench.size(); ++i)
+			{
+				auto icon = Sprite::createWithSpriteFrameName(format("{}_rp.png", playerBench[i]).c_str());
+				icon->setAnchorPoint(Vec2(0, 0));
+				HudLayout::place(icon, allyElems[i]);
+				addChild(icon, HudLayout::z(allyElems[i]));
+				*allyIcons[i] = icon;
+			}
+		}
+
 		CharacterBase *enemy = nullptr;
 		for (auto hero : getGameLayer()->_CharacterArray)
 		{
@@ -1102,21 +1306,7 @@ void HudLayer::initHeroInterface()
 			HudLayout::place(enemy_status_hpMark, HudLayout::Elem::EnemyHpMark);
 			addChild(enemy_status_hpMark, HudLayout::z(HudLayout::Elem::EnemyHpMark));
 
-			// Mirrored gear frames: decoration only, gear is disabled here.
-			Sprite **gears[3] = { &enemy_gear1, &enemy_gear2, &enemy_gear3 };
-			const HudLayout::Elem gearElems[3] = { HudLayout::Elem::EnemyGear1, HudLayout::Elem::EnemyGear2, HudLayout::Elem::EnemyGear3 };
-			for (int i = 0; i < 3; ++i)
-			{
-				auto gear = Sprite::createWithSpriteFrameName("gearbg.png");
-				gear->setFlipX(true);
-				gear->setAnchorPoint(Vec2(1, 0));
-				HudLayout::place(gear, gearElems[i]);
-				addChild(gear, HudLayout::z(gearElems[i]));
-				*gears[i] = gear;
-			}
-
-			// The enemy's bench icons sit on the first and third frame, the
-			// same slots the player's buttons use on the other side.
+			// The enemy's bench icons.
 			const auto &enemyBench = duel.side(false).bench;
 			Sprite **icons[2] = { &enemyAllyIcon1, &enemyAllyIcon2 };
 			const HudLayout::Elem iconElems[2] = { HudLayout::Elem::EnemyAllyIcon1, HudLayout::Elem::EnemyAllyIcon2 };
@@ -1227,6 +1417,10 @@ void HudLayer::addMapIcon()
 
 void HudLayer::updateGears()
 {
+	// No gear in duel-style modes, so no empty frames either.
+	if (isDuelMode())
+		return;
+
 	if (!gear1Button && !gear2Button && !gear3Button)
 	{
 		gear1Button = ActionButton::create("gearbg.png");
@@ -1323,7 +1517,10 @@ void HudLayer::refreshEnemyAvatar(const string &charName)
 	avatarItem->setAnchorPoint(Vec2(1, 1));
 	enemy_gearMenu = Menu::create(avatarItem, nullptr);
 	enemy_gearMenu->setAnchorPoint(Vec2(1, 0));
-	HudLayout::place(enemy_gearMenu, HudLayout::Elem::EnemyAvatar);
+	// Scale the avatar, not the menu: a menu is screen sized and scales around
+	// the middle of the screen, which would carry the avatar off it.
+	HudLayout::placePos(enemy_gearMenu, HudLayout::Elem::EnemyAvatar);
+	avatarItem->setScale(HudLayout::scale(HudLayout::Elem::EnemyAvatar));
 	addChild(enemy_gearMenu, HudLayout::z(HudLayout::Elem::EnemyAvatar));
 }
 
@@ -1364,6 +1561,12 @@ void HudLayer::onDuelPlayerSwapped(int slot, const string &benchedKey, bool star
 
 	if (auto frame = getSpriteFrame("{}_rp.png", benchedKey))
 		button->setDisplayFrame(frame);
+
+	if (Sprite *icon = slot == 0 ? allyIcon1 : allyIcon2)
+	{
+		if (auto frame = getSpriteFrame("{}_rp.png", benchedKey))
+			icon->setDisplayFrame(frame);
+	}
 
 	// A brief lock on the other slot stops a double tap from chaining swaps.
 	if (startCooldown && other)
@@ -1419,6 +1622,18 @@ void HudLayer::updateAllySwitchButtons(float dt)
 		ActionButton *button = buttons[i];
 		if (!button)
 			continue;
+
+		const bool dead = i < roster.bench.size() && roster.hasFallen(roster.bench[i]);
+		if (Sprite *icon = i == 0 ? allyIcon1 : allyIcon2)
+			icon->setColor(dead ? Color3B{ 90, 90, 90 } : Color3B{ 255, 255, 255 });
+
+		// Mobile: a fallen hero's button goes away instead of showing an X.
+		if (HudLayout::currentPlatform() == HudLayout::Platform::Mobile)
+		{
+			button->setVisible(!dead);
+			if (dead)
+				continue;
+		}
 
 		// A slot is closed for good when its hero has fallen, and for as long as it
 		// is held by an Ino's possession.

@@ -152,6 +152,9 @@ public:
 	virtual MapChoice getMapChoice() { return {}; }
 
 	// False: the mode draws no enemy duelist status (bar, avatar, bench icons, chakra).
+	// Story: gives an enemy spawned mid-match what a duelist gets.
+	virtual void equipStageEnemy(Hero *hero) {}
+
 	virtual bool showsEnemyHud() const { return true; }
 	// False: a side running out of heroes does not end the match. (Story: only the
 	// player's side ends it, enemies come and go.)
