@@ -12,7 +12,7 @@ local INTRO_VIDEO_Z_ORDER = 10000
 local RETURN_BUTTON_Z_ORDER = INTRO_VIDEO_Z_ORDER + 1
 
 function SelectLayer:playIntroVideo()
-    local video = CCVideoSprite:create(INTRO_VIDEO)
+    local video -- CCVideoSprite:create(INTRO_VIDEO)
     if not video then
         log('SelectLayer: cannot open %s: %s', INTRO_VIDEO,
             CCVideoSprite:getLastCreateError())
@@ -79,7 +79,7 @@ function SelectLayer:init()
     end
     self.enableHardCore = false
 
-    self.pageNum = 4
+    self.pageNum = 3
 
     self._comLabel1 = nil
     self._comLabel2 = nil
@@ -612,6 +612,22 @@ function SelectLayer:refreshSkinSwitchButton()
     end
 end
 
+-- The small slot being picked once the player is locked in (same order as
+-- setSelected), or nil when every slot is filled.
+function SelectLayer:activeSmallSelector()
+    if not self._selectImg then return nil end
+
+    if self.isArenaMode then
+        if not self._com1Select then return self._allySelector1 end
+        if not self._com2Select then return self._allySelector2 end
+        return nil
+    end
+
+    if not self._com1Select then return self._comSelector1 end
+    if not self._com2Select then return self._comSelector2 end
+    if not self._com3Select then return self._comSelector3 end
+end
+
 function SelectLayer:onSkinSwitchButtonClick()
     if not self._selectedBtn or not self._selectedBtn.hasSkin or
         not self._selectedBtn:hasSkin() then return end
@@ -619,10 +635,23 @@ function SelectLayer:onSkinSwitchButtonClick()
     -- Once the player's hero is locked in, the skin can no longer change.
     if self._playerSelect and not self.enableCustomSelect then return end
 
+    local smallSelector
+    if self._playerSelect then
+        smallSelector = self:activeSmallSelector()
+        if not smallSelector then return end
+    end
+
     audio.playSound('Audio/Menu/chang_btn.ogg')
 
     self._selectedBtn:cycleSkin()
     self.selectHero = self._selectedBtn._charName
+
+    -- Picking a COM or ally: the half portrait and name stay the player's
+    if smallSelector then
+        smallSelector:setDisplayFrame(
+            display.newSpriteFrame(self.selectHero .. '_small.png'))
+        return
+    end
 
     if self._heroHalfImage then
         self._heroHalfImage:removeFromParent()

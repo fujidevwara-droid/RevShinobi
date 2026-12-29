@@ -88,6 +88,8 @@ function enterSelectLayer(gameMode, enableCustomSelect)
 end
 
 function onGameOver()
+    if returnFromStoryMatch() then return end
+
     local menuScene = CCScene:create()
     local menuLayer = StartMenu:create()
 

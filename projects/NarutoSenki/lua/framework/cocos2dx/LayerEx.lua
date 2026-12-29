@@ -1,16 +1,8 @@
-
 local c = cc
 local Layer = c.Layer
 
 function Layer:addKeypadEventListener(listener)
     PRINT_DEPRECATED("Layer.addKeypadEventListener() is deprecated, please use Layer.registerScriptHandler()")
-    self:registerScriptHandler(c.KEYPAD_EVENT, function(event)
-        listener(event.key)
-    end)
-end
-
-function Layer:registerScriptKeypadHandler(listener)
-    PRINT_DEPRECATED("Layer.registerScriptKeypadHandler() is deprecated, please use Layer.registerScriptHandler()")
     self:registerScriptHandler(c.KEYPAD_EVENT, function(event)
         listener(event.key)
     end)
